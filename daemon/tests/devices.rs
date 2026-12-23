@@ -412,7 +412,8 @@ fn tca_session_maps_hot_reloads_and_releases_on_disconnect() {
     ready_device();
     pair();
     let dir = temp("tca");
-    let shared = Arc::new(Shared::new(dir.join("config.json"), config::defaults()));
+    let log = dir.join("neo-daemon.log");
+    let shared = Arc::new(Shared::new(dir.join("config.json"), config::defaults()).with_log(log.clone()));
     let (deps, fail) = deps(None, dir.clone());
     let (notify, notified) = counter();
     let session = Emulation::start(&deps, shared.clone(), Source::Hotas, notify).unwrap();
@@ -502,6 +503,7 @@ fn tca_session_maps_hot_reloads_and_releases_on_disconnect() {
     *fail.lock().unwrap() = Some("--dev-gaming".into());
     state().reads.insert(0, [Read::Fail].into());
     wait_until(|| shared.status() == Status::Error(RECONNECT_FAILED.into()));
+    assert!(std::fs::read_to_string(&log).unwrap().contains(" rehide failed: --dev-gaming: exit 0x1\n"));
     assert!(!dir.join("hidhide-session.json").exists());
     assert!(shared.pressed.lock().unwrap().is_empty());
     assert_eq!(*shared.levers.lock().unwrap(), None);
@@ -604,7 +606,8 @@ fn sidestick_disconnect_reconnects_too() {
 fn startup_failures_release_everything_and_report_the_first_cause() {
     let _g = guard();
     let dir = temp("failures");
-    let shared = Arc::new(Shared::new(dir.join("config.json"), config::defaults()));
+    let log = dir.join("neo-daemon.log");
+    let shared = Arc::new(Shared::new(dir.join("config.json"), config::defaults()).with_log(log.clone()));
     let (notify, _) = counter();
     // Hiding factory error.
     let mut broken = deps(None, dir.clone()).0;
@@ -612,7 +615,8 @@ fn startup_failures_release_everything_and_report_the_first_cause() {
     assert_eq!(Emulation::start(&broken, shared.clone(), Source::Hotas, notify.clone()).err().unwrap(), "no hidhide");
     // HidHide refuses to start.
     let (failing, _) = deps(Some("--cloak-state"), dir.clone());
-    assert!(Emulation::start(&failing, shared.clone(), Source::Hotas, notify.clone()).err().unwrap().contains("isolation"));
+    assert!(Emulation::start(&failing, shared.clone(), Source::Hotas, notify.clone()).err().unwrap().contains("HidHide"));
+    assert!(std::fs::read_to_string(&log).unwrap().ends_with(" start failed: --cloak-state: exit 0x1\n"));
     // No controller present: HidHide restored.
     let (no_tca, _) = deps(None, dir.clone());
     assert!(Emulation::start(&no_tca, shared.clone(), Source::Hotas, notify.clone()).err().unwrap().contains("supported Thrustmaster HOTAS"));
@@ -622,19 +626,22 @@ fn startup_failures_release_everything_and_report_the_first_cause() {
     state().pipe_invalid = true;
     assert!(Emulation::start(&no_tca, shared.clone(), Source::Hotas, notify.clone()).err().unwrap().contains("already in use"));
     state().pipe_invalid = false;
-    // Device missing, and restoring HidHide then fails: the cleanup failure wins.
+    // Device missing, and restoring HidHide then fails: the cleanup failure wins, and the log has both.
     let (restore_fails, fail) = deps(None, dir.clone());
     state().sw_result = Some(-1);
     *fail.lock().unwrap() = None;
     let fail_later = fail.clone();
     let mut wrapped = restore_fails;
-    let original = std::mem::replace(&mut wrapped.hiding, Box::new(|| Err(String::new())));
+    let original = std::mem::replace(&mut wrapped.hiding, Box::new(|| Err("".into())));
     wrapped.hiding = Box::new(move || {
         let hiding = original();
         *fail_later.lock().unwrap() = Some("--dev-unhide".into());
         hiding
     });
-    assert_eq!(Emulation::start(&wrapped, shared.clone(), Source::Hotas, notify.clone()).err().unwrap(), neo_daemon::hidhide::ERROR);
+    assert_eq!(Emulation::start(&wrapped, shared.clone(), Source::Hotas, notify.clone()).err().unwrap(), neo_daemon::hidhide::NOT_RESTORED);
+    let text = std::fs::read_to_string(&log).unwrap();
+    let lines: Vec<&str> = text.lines().rev().take(2).collect();
+    assert!(lines[1].contains(" start failed: The virtual NEO could not start.") && lines[0].ends_with(" restore failed: --dev-unhide: exit 0x1"), "{lines:?}");
     // Device failure with clean restore reports the device error.
     let (device_fails, _) = deps(None, temp("failures2"));
     assert!(Emulation::start(&device_fails, shared, Source::Hotas, notify).err().unwrap().contains("could not start"));
@@ -652,7 +659,7 @@ fn restore_failure_after_a_clean_stop_is_reported() {
     let session = Emulation::start(&deps, shared.clone(), Source::Hotas, notify).unwrap();
     *fail.lock().unwrap() = Some("--dev-unhide".into());
     drop(session);
-    assert_eq!(shared.status(), Status::Error(neo_daemon::hidhide::ERROR.into()));
+    assert_eq!(shared.status(), Status::Error(neo_daemon::hidhide::NOT_RESTORED.into()));
 }
 
 #[test]
