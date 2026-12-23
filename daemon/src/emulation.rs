@@ -2,7 +2,7 @@
 use crate::device::{DeviceApi, PipeServer, SoftwareDevice};
 use crate::driver::Notice;
 use crate::headtrack::Listener;
-use crate::hidhide::Hiding;
+use crate::hidhide::{Failure, Hiding};
 use crate::neo::{self, Event, Mapper};
 use crate::profiles;
 use crate::shared::{Links, Shared, Status};
@@ -21,7 +21,7 @@ pub enum Source {
     Validation,
 }
 
-pub type HidingFactory = Box<dyn Fn() -> Result<Hiding, String> + Send + Sync>;
+pub type HidingFactory = Box<dyn Fn() -> Result<Hiding, Failure> + Send + Sync>;
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 /// Launch-order warnings, checked when emulation starts.
 pub type Checks = Box<dyn Fn() -> Vec<String> + Send + Sync>;
@@ -50,18 +50,22 @@ struct Resources {
 }
 
 impl Resources {
-    fn release(mut self) -> Result<(), String> {
+    /// Failing to restore HidHide is logged here, whatever the caller then shows.
+    fn release(mut self, shared: &Shared) -> Result<(), String> {
         if let Some(pipe) = &self.pipe {
             pipe.send(neo::neutral());
         }
         drop(self.device.take());
         drop(self.pipe.take());
         drop(self.readers.take());
-        self.hiding.take().map_or(Ok(()), |mut hiding| hiding.close())
+        self.hiding.take().map_or(Ok(()), |mut hiding| hiding.close()).map_err(|failure| {
+            shared.diagnose(&format!("restore failed: {}", failure.detail));
+            failure.message
+        })
     }
 }
 
-fn acquire(deps: &Deps, source: Source, resources: &mut Resources) -> Result<(), String> {
+fn acquire(deps: &Deps, source: Source, resources: &mut Resources) -> Result<(), Failure> {
     if source == Source::Tca {
         let hiding = resources.hiding.insert((deps.hiding)()?);
         hiding.start()?;
@@ -119,7 +123,10 @@ fn run_loop(resources: &mut Resources, hid: HidApi, retry: Duration, shared: &Sh
                 search = match tca::find_pair(&hid) {
                     Ok((stick, quadrant)) => {
                         // A replugged device may be a new instance: hide it before the game can see it.
-                        hiding.as_mut().unwrap().rehide().map_err(|_| RECONNECT_FAILED.to_string())?;
+                        hiding.as_mut().unwrap().rehide().map_err(|failure| {
+                            shared.diagnose(&format!("rehide failed: {}", failure.detail));
+                            RECONNECT_FAILED.to_string()
+                        })?;
                         *readers = Some((Reader::spawn(hid, stick), Reader::spawn(hid, quadrant)));
                         tca_link(shared, true);
                         shared.notice(Notice { title: "TCA reconnected", text: "Back in control. With safe start on, move the throttle to centre once.".into(), error: false });
@@ -178,8 +185,10 @@ fn run_loop(resources: &mut Resources, hid: HidApi, retry: Duration, shared: &Sh
 impl Emulation {
     pub fn start(deps: &Deps, shared: Arc<Shared>, source: Source, notify: Notify) -> Result<Self, String> {
         let mut resources = Resources::default();
-        if let Err(error) = acquire(deps, source, &mut resources) {
-            return Err(resources.release().err().unwrap_or(error));
+        if let Err(failure) = acquire(deps, source, &mut resources) {
+            // A failed restore is what the player must act on; the log keeps the failure that came first.
+            shared.diagnose(&format!("start failed: {}", failure.detail));
+            return Err(resources.release(&shared).err().unwrap_or(failure.message));
         }
         // Head tracking starts with the session; a busy port is reported, not fatal.
         let tracking = shared.active().1.head_tracking;
@@ -200,7 +209,7 @@ impl Emulation {
             *shared.monitor.lock().unwrap() = None;
             shared.set_paused(false);
             let _ = shared.set_preview(None);
-            let released = resources.release();
+            let released = resources.release(&shared);
             *shared.links.lock().unwrap() = None;
             shared.set_status(match outcome.and(released) {
                 Ok(()) => Status::Idle,

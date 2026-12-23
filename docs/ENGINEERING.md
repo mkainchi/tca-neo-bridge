@@ -164,4 +164,5 @@ The project was built by its maintainer with an AI coding assistant (Claude Code
 - Axis curves, throttle detents, safe start, precision aiming, the pause combo and *Try in game* (profile version 2) are covered by unit tests and the shared shape vectors (`daemon/tests/data/axis-shape-vectors.json`, checked by the daemon tests; the configuration app previews through the same `common` functions), but still need in-game verification in ACE COMBAT 8.
 - Creating the virtual device needs administrator rights (`SwDeviceCreate`).
 - OpenTrack's yaw and pitch sign conventions are assumed (positive pitch looks up); the invert options cover setups that differ.
+- Not tested with Smart App Control or a company App Control policy on. Either may block the bridge, its driver or HidHide (issue #30 reports CodeIntegrity event 3077; which file was blocked is not known yet). The daemon says when Windows refuses to run HidHide's command-line tool, and logs the HidHide command and error code behind every isolation failure.
 - Windows 11 (build 22000+) only, because the driver package depends on `MsHidUmdf.inf`.
