@@ -7,7 +7,7 @@ use std::time::Duration;
 const STICK: &str = r"HID\VID_044F&PID_0405&MI_00\7&ABC";
 const QUADRANT: &str = r"HID\VID_044F&PID_0407\7&DEF";
 
-/// How the CLI double fails the command named in `Cli::fail`.
+/// How the CLI double fails the command named in `Cli::fail`, with or without its argument.
 #[derive(Clone, Copy)]
 enum How {
     Exit(i32),
@@ -58,7 +58,7 @@ fn runner(cli: &Arc<Mutex<Cli>>) -> Runner {
         let mut c = cli.lock().unwrap();
         let command = args.join(" ");
         c.log.push(command.clone());
-        if c.fail.as_deref() == Some(args[0].as_str()) {
+        if c.fail.as_ref().is_some_and(|fail| *fail == args[0] || *fail == command) {
             if c.skip == 0 {
                 return match c.how {
                     How::Exit(code) => Ok((Some(code), String::new())),
@@ -347,6 +347,47 @@ fn close_failures_and_unwritable_journal() {
     cli.lock().unwrap().log.clear();
     h.close().unwrap(); // nothing was changed, so nothing is restored
     assert!(cli.lock().unwrap().log.is_empty());
+}
+
+#[test]
+fn a_failed_cleanup_step_does_not_stop_the_others() {
+    let left = |cli: &Arc<Mutex<Cli>>| {
+        let c = cli.lock().unwrap();
+        (c.hidden.iter().cloned().collect::<Vec<_>>(), c.cloak.clone(), c.apps.len())
+    };
+    let journal = |dir: &Path| dir.join("hidhide-session.json").exists();
+    let steps = [
+        (format!("--dev-unhide {STICK}"), (vec![STICK.to_string()], "--cloak-off".to_string(), 0)),
+        ("--cloak-off".into(), (vec![], "--cloak-on".into(), 0)),
+        ("--app-unreg".into(), (vec![], "--cloak-off".into(), 1)),
+    ];
+    for (failing, expected) in steps {
+        let dir = temp("cleanup");
+        let cli = Arc::new(Mutex::new(Cli::default()));
+        let mut h = hiding(&cli, &dir).unwrap();
+        h.start().unwrap();
+        cli.lock().unwrap().fail = Some(failing.clone());
+        assert_eq!(told(h.close().unwrap_err()).0, hidhide::NOT_RESTORED);
+        assert_eq!((left(&cli), journal(&dir)), (expected, true), "{failing}");
+        // The next start finishes the job.
+        cli.lock().unwrap().fail = None;
+        hiding(&cli, &dir).unwrap();
+        assert_eq!((left(&cli), journal(&dir)), ((vec![], "--cloak-off".into(), 0), false), "{failing}");
+    }
+}
+
+#[test]
+fn the_first_failed_cleanup_step_is_the_one_reported() {
+    let cli = Arc::new(Mutex::new(Cli::default()));
+    let inner = runner(&cli);
+    let failing: Runner = Box::new(move |path, args| match args[0].as_str() {
+        "--cloak-off" => Ok((Some(2), String::new())),
+        "--app-unreg" => Ok((Some(3), String::new())),
+        _ => inner(path, args),
+    });
+    let mut h = Hiding::new(Some("x".into()), failing, &temp("firstfailure"), &apps()).unwrap();
+    h.start().unwrap();
+    assert_eq!(told(h.close().unwrap_err()), expect(hidhide::NOT_RESTORED, "--cloak-off: exit 0x2"));
 }
 
 #[test]
