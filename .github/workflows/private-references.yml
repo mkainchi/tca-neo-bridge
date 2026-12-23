@@ -1,0 +1,28 @@
+name: Private references
+
+# Runs on edits too, so fixing the text clears the failure.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look for AI session links and attribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/check-private-references.sh

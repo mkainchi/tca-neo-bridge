@@ -35,6 +35,7 @@ It runs clippy with warnings as errors and enforces **100% coverage**: Rust line
 - Never log, display or send device instance paths or serial numbers. `--probe` output and logs must stay free of them.
 - No proprietary source code (including decompiled or leaked code), and no vendor software, firmware, SDK or artwork, in the repository or in builds. Use trademarks only to name the hardware.
 - Nothing leaves the PC. Don’t add telemetry or any network access beyond the loopback address, which the configuration API and head tracking use.
+- Never publish AI session links or assistant attribution in pull requests, issues, comments or commit messages. Session links are sensitive. Coding agents follow [AGENTS.md](AGENTS.md).
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(hid): …`, `fix(tray): …`, `docs: …`).
 - Keep player-facing text plain and short. Say what to do, not why the code does it.
 
