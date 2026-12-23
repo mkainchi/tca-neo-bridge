@@ -246,20 +246,20 @@ impl Hiding {
         self.verify()
     }
 
-    /// Undo what `start` changed. A failure keeps the journal, so the next start tries again.
+    /// Undo what `start` changed, as far as possible, and report the first failure. A failure keeps the journal, so the
+    /// next start tries again.
     pub fn close(&mut self) -> Result<(), Failure> {
         self.restore().map_err(|failure| Failure { message: if failure.message == BLOCKED { BLOCKED } else { NOT_RESTORED }.into(), ..failure })
     }
 
     fn restore(&mut self) -> Result<(), Failure> {
         let Some(state) = self.state.clone() else { return Ok(()) };
-        for device in &state.devices {
-            self.call(&["--dev-unhide", device])?;
-        }
-        self.call(&[&state.active])?;
-        for app in &state.apps {
-            self.call(&["--app-unreg", app])?;
-        }
+        let devices = state.devices.iter().map(|device| vec!["--dev-unhide", device.as_str()]);
+        let apps = state.apps.iter().map(|app| vec!["--app-unreg", app.as_str()]);
+        // Run every step before looking at the results: one failure must not leave the rest undone.
+        // Repeating a step is safe, because HidHide ignores entries that are already gone.
+        let results: Vec<_> = devices.chain([vec![state.active.as_str()]]).chain(apps).map(|step| self.call(&step)).collect();
+        results.into_iter().collect::<Result<Vec<_>, _>>()?;
         std::fs::remove_file(&self.journal).map_err(|error| file_failure(NOT_RESTORED, error))?;
         self.state = None;
         Ok(())
