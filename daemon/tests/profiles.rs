@@ -44,7 +44,7 @@ fn save_list_load_delete_and_cycle() {
     assert!(profiles::load(&dir, "Missing").unwrap_err().contains("no profile named Missing"));
     assert!(profiles::load(&dir, "../x").unwrap_err().contains("Profile names"));
     std::fs::write(dir.join("Broken.json"), "{").unwrap();
-    assert!(profiles::load(&dir, "Broken").unwrap_err().starts_with("Invalid profile"));
+    assert!(profiles::load(&dir, "Broken").unwrap_err().starts_with("This isn’t a valid profile"));
     std::fs::remove_file(dir.join("Broken.json")).unwrap();
     let mut invalid = config::defaults();
     invalid.camera_strength = 3.0;
@@ -60,8 +60,8 @@ fn save_list_load_delete_and_cycle() {
     // A file where the folder should be.
     let blocked = temp("blocked").join("profiles");
     std::fs::write(&blocked, "file").unwrap();
-    assert!(profiles::save(&blocked, "X", &config::defaults()).unwrap_err().contains("folder could not be created"));
-    assert!(profiles::set_active(&blocked, Some("X")).unwrap_err().contains("could not be recorded"));
+    assert!(profiles::save(&blocked, "X", &config::defaults()).unwrap_err().contains("couldn’t create the profiles folder"));
+    assert!(profiles::set_active(&blocked, Some("X")).unwrap_err().contains("couldn’t record which profile is active"));
 }
 
 #[test]
@@ -86,12 +86,12 @@ fn the_active_profile_is_remembered_and_activation_replaces_the_saved_one() {
     // Activation fails cleanly when the active profile cannot be written or recorded.
     std::fs::remove_file(dir.join("active.txt")).unwrap();
     std::fs::create_dir_all(dir.join("active.txt")).unwrap();
-    assert!(shared.activate("Attack").unwrap_err().contains("could not be recorded"));
+    assert!(shared.activate("Attack").unwrap_err().contains("couldn’t record which profile is active"));
     let blocked = temp("blocked-config");
     std::fs::create_dir_all(blocked.join("config.json")).unwrap();
     let stuck = Shared::new(blocked.join("config.json"), config::defaults());
     profiles::save(&stuck.profiles_dir(), "Attack", &attack).unwrap();
-    assert!(stuck.activate("Attack").unwrap_err().contains("could not be saved"));
+    assert!(stuck.activate("Attack").unwrap_err().contains("couldn’t save your profile"));
     // Notices queue in order.
     assert!(shared.take_notice().is_none());
     shared.notice(Notice { title: "A", text: "1".into(), error: false });

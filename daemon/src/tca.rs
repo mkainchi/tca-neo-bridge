@@ -70,7 +70,7 @@ fn interface_paths(api: &HidApi) -> Result<Vec<Vec<u16>>, String> {
     unsafe {
         let set = (api.get_class_devs)(&ffi::GUID_DEVINTERFACE_HID, std::ptr::null(), 0, DIGCF_PRESENT_INTERFACE);
         if set == ffi::INVALID_HANDLE_VALUE {
-            return Err("Windows could not list HID devices. Reconnect the controllers and retry.".into());
+            return Err("Windows couldn’t list your controllers. Reconnect your TCA, then start emulation again.".into());
         }
         let mut paths = Vec::new();
         let mut index = 0;

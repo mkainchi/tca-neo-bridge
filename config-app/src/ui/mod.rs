@@ -139,7 +139,7 @@ fn header(ui: &mut Ui, state: &mut State, compact: bool) -> Vec<Request> {
                     pill(ui, shown.hidhide.1, hidhide_colours(shown.hidhide.0));
                     pill(ui, shown.tca.1, tone_colours(shown.tca.0));
                 }
-                pill(ui, &format!("Daemon: {}", state.status), status_colours(shown.status));
+                pill(ui, &format!("Bridge: {}", state.status), status_colours(shown.status));
                 if state.paused {
                     pill(ui, "Input paused", preview_colours());
                 }
@@ -318,7 +318,7 @@ fn page(ui: &mut Ui, state: &mut State, compact: bool) -> Vec<Request> {
                 (page, Some(_)) if page.settings() => requests.extend(settings::page(ui, state, compact)),
                 (Page::Live, Some(_)) => live::page(ui, state),
                 _ => {
-                    let text = "Loading the profile\u{2026}";
+                    let text = "Loading your profile\u{2026}";
                     Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::LINE)).corner_radius(theme::RADIUS).inner_margin(Margin::same(16)).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(RichText::new(text).color(theme::MUTED));

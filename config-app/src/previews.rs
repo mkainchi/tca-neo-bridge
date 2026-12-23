@@ -241,7 +241,7 @@ pub fn head_state(tracking: &HeadTracking, sample: Option<[f64; 2]>, emulating: 
 /// The split-lever rule's state chip.
 pub fn lever_state(rule: &SplitHighG, levers: Option<[f64; 2]>) -> (String, Tone) {
     match (rule.enabled, levers.is_some_and(|levers| split_active(levers, rule))) {
-        (false, _) => ("Rule off".into(), Tone::Plain),
+        (false, _) => ("Off".into(), Tone::Plain),
         (true, true) => ("High-G active \u{b7} NEO 5 held".into(), Tone::Warn),
         (true, false) => ("Not split".into(), Tone::Plain),
     }
@@ -250,7 +250,7 @@ pub fn lever_state(rule: &SplitHighG, levers: Option<[f64; 2]>) -> (String, Tone
 /// What the latest control's presses read as, in words.
 pub fn press_text(key: Option<&str>, presses: &[Press], timing: &Timing, now: f64) -> String {
     let (Some(key), Some(latest)) = (key, presses.last()) else {
-        return "Press a TCA control: the last 3 seconds are drawn against the long-press and double-tap times.".into();
+        return "Press a TCA control to compare your last 3 seconds of presses with the long-press and double-tap times.".into();
     };
     let held = (latest.end.unwrap_or(now) - latest.start).round();
     let what = match gestures(presses, timing, now).last().map(|read| read.0) {

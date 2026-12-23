@@ -221,7 +221,7 @@ impl Tray {
             if self.shown.as_ref() != Some(&status) {
                 data.uFlags |= NIF_INFO;
                 data.dwInfoFlags = 3; // NIIF_ERROR
-                ffi::fill(&mut data.szInfoTitle, "NEO emulation stopped");
+                ffi::fill(&mut data.szInfoTitle, "Emulation stopped");
                 ffi::fill(&mut data.szInfo, message);
             }
         }
@@ -235,8 +235,8 @@ impl Tray {
         if self.config_app.open(self.server.port, &self.server.token).is_ok() {
             return;
         }
-        let text = "neo-config.exe is missing or could not start. Extract the release package again, keeping it beside neo-daemon.exe.";
-        self.controller.shared.notice(Notice { title: "Configuration not opened", text: text.into(), error: true });
+        let text = "neo-config.exe is missing or couldn’t start. Extract the release package again and keep neo-config.exe beside neo-daemon.exe.";
+        self.controller.shared.notice(Notice { title: "Configuration window didn’t open", text: text.into(), error: true });
         self.refresh();
     }
 

@@ -88,15 +88,15 @@ fn validation_rules() {
         (Box::new(|c| c.throttle.boost = 1.1), "Throttle detents"),
         (Box::new(|c| c.precision.source = Some("s40".into())), "Unknown TCA control s40"),
         (Box::new(|c| c.precision.scale = 0.05), "Precision scale"),
-        (Box::new(|c| c.combos.pause = ["s1", "s2", "s3", "s4", "s5"].map(String::from).to_vec()), "A combo has at most 4"),
+        (Box::new(|c| c.combos.pause = ["s1", "s2", "s3", "s4", "s5"].map(String::from).to_vec()), "A combo can have at most 4"),
         (Box::new(|c| c.combos.pause = vec!["q99".into()]), "Unknown TCA control q99"),
         (Box::new(|c| { c.behaviours.insert("x".into(), config::Mode::Toggle); }), "Unknown TCA control x"),
         (Box::new(|c| c.timing.pulse_ms = 10), "Pulse length"),
         (Box::new(|c| c.timing.pulse_ms = 2000), "Pulse length"),
-        (Box::new(|c| c.timing.long_ms = 100), "long press needs"),
-        (Box::new(|c| c.timing.long_ms = 3000), "long press needs"),
-        (Box::new(|c| c.timing.double_ms = 50), "long press needs"),
-        (Box::new(|c| c.timing.double_ms = 1500), "long press needs"),
+        (Box::new(|c| c.timing.long_ms = 100), "Long press must be between"),
+        (Box::new(|c| c.timing.long_ms = 3000), "Long press must be between"),
+        (Box::new(|c| c.timing.double_ms = 50), "Long press must be between"),
+        (Box::new(|c| c.timing.double_ms = 1500), "Long press must be between"),
         (Box::new(|c| c.timing.repeat_ms = 20), "Repeat interval"),
         (Box::new(|c| c.timing.repeat_ms = 2000), "Repeat interval"),
         (Box::new(|c| c.timing.repeat_ms = 80), "Repeat interval"),
@@ -115,12 +115,12 @@ fn validation_rules() {
         (Box::new(|c| c.head_tracking.timeout_ms = 50), "Head tracking needs"),
         (Box::new(|c| c.head_tracking.timeout_ms = 9000), "Head tracking needs"),
         (Box::new(|c| c.head_tracking.tuning.curve = 2.0), "Head tracking curve"),
-        (Box::new(|c| c.camera.lever = true), "turn on only one"),
-        (Box::new(|c| c.yaw_source = config::YawSource::LeverDifferential), "turn on only one"),
-        (Box::new(|c| { c.split_high_g.enabled = false; c.camera.lever = true; c.yaw_source = config::YawSource::LeverDifferential; }), "turn on only one"),
-        (Box::new(|c| c.split_high_g.back = 0.95), "Split High-G"),
-        (Box::new(|c| c.split_high_g.back = -0.1), "Split High-G"),
-        (Box::new(|c| c.split_high_g.forward = 1.2), "Split High-G"),
+        (Box::new(|c| c.camera.lever = true), "Turn on only one of them"),
+        (Box::new(|c| c.yaw_source = config::YawSource::LeverDifferential), "Turn on only one of them"),
+        (Box::new(|c| { c.split_high_g.enabled = false; c.camera.lever = true; c.yaw_source = config::YawSource::LeverDifferential; }), "Turn on only one of them"),
+        (Box::new(|c| c.split_high_g.back = 0.95), "split-lever High-G"),
+        (Box::new(|c| c.split_high_g.back = -0.1), "split-lever High-G"),
+        (Box::new(|c| c.split_high_g.forward = 1.2), "split-lever High-G"),
         (Box::new(|c| { c.buttons.insert("z9".into(), vec![1]); }), "Unknown TCA control z9"),
         (Box::new(|c| { c.buttons.insert("s3".into(), vec![16]); }), "s3: NEO buttons"),
         (Box::new(|c| { c.buttons.insert("s3".into(), vec![0]); }), "s3: NEO buttons"),
@@ -137,10 +137,10 @@ fn validation_rules() {
 fn parse_rejects_bad_json_unknown_fields_and_invalid_values() {
     let text = config::to_json(&config::defaults());
     assert_eq!(config::parse(&text).unwrap(), config::defaults());
-    assert!(config::parse("{").unwrap_err().starts_with("Invalid profile"));
-    assert!(config::parse(&text.replacen('{', "{\"extra\": 1,", 1)).unwrap_err().starts_with("Invalid profile"));
+    assert!(config::parse("{").unwrap_err().starts_with("This isn’t a valid profile"));
+    assert!(config::parse(&text.replacen('{', "{\"extra\": 1,", 1)).unwrap_err().starts_with("This isn’t a valid profile"));
     assert!(config::parse(&text.replace("\"version\": 2", "\"version\": 3")).unwrap_err().contains("version"));
-    assert!(config::parse("[]").unwrap_err().starts_with("Invalid profile"));
+    assert!(config::parse("[]").unwrap_err().starts_with("This isn’t a valid profile"));
     // Profiles saved before the split setting existed get it enabled at 75% / 25%.
     let without_split: serde_json::Value = {
         let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
@@ -174,7 +174,7 @@ fn version_1_profiles_migrate_to_per_axis_tuning_and_keep_holding() {
     assert_eq!((cfg.buttons["q3"].clone(), cfg.pov["s11"]), (vec![6], Direction::Up));
     // A v1 deadzone out of the v2 range is reported, not clamped; a v1 profile without one is invalid.
     assert!(config::parse(&V1.replace("0.07", "0.8")).unwrap_err().contains("Roll deadzone"));
-    assert!(config::parse(&V1.replace("\"deadzone\": 0.07,", "")).unwrap_err().starts_with("Invalid profile"));
+    assert!(config::parse(&V1.replace("\"deadzone\": 0.07,", "")).unwrap_err().starts_with("This isn’t a valid profile"));
 }
 
 #[test]
@@ -210,10 +210,10 @@ fn load_save_round_trip_and_failures() {
     assert!(!dir.join("config.tmp").exists());
     cfg.axes.roll.deadzone = 3.0;
     assert!(config::save(&path, &cfg).unwrap_err().contains("Roll deadzone"));
-    assert!(config::save(&dir.join("missing").join("config.json"), &config::defaults()).unwrap_err().contains("could not be saved"));
+    assert!(config::save(&dir.join("missing").join("config.json"), &config::defaults()).unwrap_err().contains("couldn’t save your profile"));
     std::fs::write(&path, "nope").unwrap();
     assert!(config::load(&path).is_err());
-    assert_eq!(config::load(&dir).unwrap_err(), "The saved profile could not be read.");
+    assert_eq!(config::load(&dir).unwrap_err(), "The bridge couldn’t read your profile.");
 }
 
 #[test]

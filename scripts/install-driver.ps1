@@ -58,7 +58,7 @@ try {
     }
     foreach ($file in $Files) {
         $actual = (Get-FileHash (Join-Path $PSScriptRoot $file) -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($sums[$file] -ne $actual) { throw "$file does not match SHA256SUMS; download the release again." }
+        if ($sums[$file] -ne $actual) { throw "$file does not match SHA256SUMS. Download the release again." }
     }
     Say 'Package files match SHA256SUMS.'
 

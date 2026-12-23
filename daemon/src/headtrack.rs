@@ -26,7 +26,7 @@ pub struct Listener {
 
 impl Listener {
     pub fn start(port: u16) -> Result<Self, String> {
-        let socket = UdpSocket::bind(("127.0.0.1", port)).map_err(|_| format!("Head tracking could not listen on UDP port {port}; another program may be using it."))?;
+        let socket = UdpSocket::bind(("127.0.0.1", port)).map_err(|_| format!("Head tracking couldn’t listen on UDP port {port}, because another program may be using it. Choose another port in the bridge and in OpenTrack, then start emulation again."))?;
         socket.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
         let (latest, stop): (Latest, _) = (Arc::new(Mutex::new(None)), Arc::new(AtomicBool::new(false)));
         let (thread_latest, thread_stop) = (latest.clone(), stop.clone());

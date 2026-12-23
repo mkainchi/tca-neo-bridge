@@ -66,9 +66,9 @@ impl Default for Map {
     }
 }
 
-pub const HELP_SELECTED: &str = "Click NEO buttons or a POV arrow to change this control\u{2019}s mapping, then record it. Changes apply immediately, even while emulating.";
+pub const HELP_SELECTED: &str = "Click NEO buttons or a POV arrow to change this control\u{2019}s mapping, then choose Record mapping. It applies immediately, even while emulating.";
 pub const HELP_INSPECTING: &str = "These TCA controls feed it. Select one of them to change its mapping.";
-pub const HELP_NOTHING: &str = "Select a TCA control, then click NEO buttons or a POV arrow to build its mapping. With nothing selected, clicking a NEO button shows what feeds it.";
+pub const HELP_NOTHING: &str = "Select a TCA control, then click NEO buttons or a POV arrow to build its mapping. With nothing selected, click a NEO button to see what feeds it.";
 
 impl Map {
     pub fn focus(&self) -> Focus {
@@ -214,27 +214,27 @@ impl Map {
 
     pub fn recorded(&mut self, log: Result<Vec<Entry>, String>, running: bool) {
         let (what, after) = self.recording.take().unwrap_or_default();
-        let applied = if running { " Applied to the running emulation." } else { "" };
+        let applied = if running { " The running emulation uses it now." } else { "" };
         self.busy = false;
         self.note = Some(match log {
             Ok(labels) => {
                 self.labels = labels;
                 format!("Recorded {what}: {after}.{applied}")
             }
-            Err(error) => format!("Mapping saved, but the correction log was not updated: {error}.{applied}"),
+            Err(error) => format!("Your mapping is saved, but it isn\u{2019}t in the correction log. {error}{applied}"),
         });
     }
 
     pub fn hat_set(&mut self, hat: HatMode, running: bool) {
-        let applied = if running { " Applied to the running emulation." } else { "" };
+        let applied = if running { " The running emulation uses it now." } else { "" };
         self.busy = false;
         self.note = Some(match hat {
-            HatMode::Mapped => format!("The hat now sends its mapped controls; the camera mini-stick gets no input.{applied}"),
+            HatMode::Mapped => format!("The hat now sends its mapped controls, so the camera gets no input.{applied}"),
             HatMode::Camera => {
                 if self.selected.as_deref().is_some_and(|key| key.starts_with("hat-")) {
                     self.deselect();
                 }
-                format!("The hat drives the camera again; hat mappings are kept but inactive.{applied}")
+                format!("The hat drives the camera again. Its mappings are kept but inactive.{applied}")
             }
         });
     }
@@ -242,16 +242,16 @@ impl Map {
     pub fn not_saved(&mut self, message: &str) {
         self.busy = false;
         self.recording = None;
-        self.note = Some(format!("Not saved: {message}"));
+        self.note = Some(format!("Your change wasn\u{2019}t saved. {message}"));
     }
 
     pub fn forgot(&mut self, result: Result<Vec<Entry>, String>) {
         self.note = Some(match result {
             Ok(labels) => {
                 self.labels = labels;
-                "Removed from the correction log. The mapping itself is unchanged.".into()
+                "Removed from the correction log. The mapping itself hasn\u{2019}t changed.".into()
             }
-            Err(error) => format!("Not removed: {error}"),
+            Err(error) => format!("The entry wasn\u{2019}t removed. {error}"),
         });
     }
 

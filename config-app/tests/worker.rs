@@ -42,10 +42,10 @@ fn load_failures_are_reported_and_a_stale_token_is_fatal() {
     assert_eq!(next(&worker), Reply::Failed("Busy.".into()));
     fake.reply("/api/config", Err(ApiError::Unreachable));
     worker.send(Request::Load);
-    assert_eq!(next(&worker), Reply::Failed("The bridge is not answering.".into()));
+    assert_eq!(next(&worker), Reply::Failed("The bridge isn\u{2019}t answering.".into()));
     fake.reply("/api/config", Ok("{\"config\": 1}".into()));
     worker.send(Request::Load);
-    assert_eq!(next(&worker), Reply::Failed("The daemon sent a reply this app does not understand.".into()));
+    assert_eq!(next(&worker), Reply::Failed("This window couldn\u{2019}t read the bridge\u{2019}s reply. Use neo-daemon.exe and neo-config.exe from the same release.".into()));
     fake.reply("/api/config", Err(ApiError::Forbidden));
     worker.send(Request::Load);
     assert_eq!(next(&worker), Reply::Fatal(Fatal::Forbidden));
@@ -115,7 +115,7 @@ fn load_reports_the_log_and_profiles_on_their_own() {
     let (worker, _) = start(&fake, SLOW);
     worker.send(Request::Load);
     let Reply::Loaded(loaded) = next(&worker) else { panic!("not loaded") };
-    assert_eq!((loaded.profiles, loaded.labels), (Err("The bridge is not answering.".into()), Err("Unreadable.".into())));
+    assert_eq!((loaded.profiles, loaded.labels), (Err("The bridge isn\u{2019}t answering.".into()), Err("Unreadable.".into())));
     fake.reply("/api/labels", Err(ApiError::Forbidden));
     worker.send(Request::Load);
     assert_eq!(next(&worker), Reply::Fatal(Fatal::Forbidden));
@@ -170,10 +170,10 @@ fn the_hat_mode_and_log_removals_are_saved() {
     assert_eq!(next(&worker), Reply::Forgot(Ok(vec![entry()])));
     fake.reply("PUT /api/labels", Err(ApiError::Unreachable));
     worker.send(Request::Forget(vec![]));
-    assert_eq!(next(&worker), Reply::Forgot(Err("The bridge is not answering.".into())));
+    assert_eq!(next(&worker), Reply::Forgot(Err("The bridge isn\u{2019}t answering.".into())));
     fake.reply("PUT /api/config", Ok("{}".into()));
     worker.send(Request::SetHat(config));
-    assert_eq!(next(&worker), Reply::NotSaved("The daemon sent a reply this app does not understand.".into()));
+    assert_eq!(next(&worker), Reply::NotSaved("This window couldn\u{2019}t read the bridge\u{2019}s reply. Use neo-daemon.exe and neo-config.exe from the same release.".into()));
     fake.reply("PUT /api/config", Err(ApiError::Forbidden));
     worker.send(Request::SetHat(Box::new(neo_daemon::config::defaults())));
     assert_eq!(next(&worker), Reply::Fatal(Fatal::Forbidden));
@@ -200,7 +200,7 @@ fn settings_save_and_preview_through_the_daemon() {
     worker.send(Request::Preview(config.clone()));
     assert_eq!(next(&worker), Reply::PreviewFailed("Not emulating.".into()));
     worker.send(Request::EndPreview);
-    assert_eq!(next(&worker), Reply::PreviewEndFailed("The bridge is not answering.".into()));
+    assert_eq!(next(&worker), Reply::PreviewEndFailed("The bridge isn\u{2019}t answering.".into()));
     for (path, request) in [("PUT /api/config", Request::Save(config.clone())), ("PUT /api/preview", Request::Preview(config)), ("DELETE /api/preview", Request::EndPreview)] {
         let fake = FakeApi::idle();
         fake.reply(path, Err(ApiError::Forbidden));
@@ -218,7 +218,7 @@ fn profile_actions_report_what_happened() {
     let listed = neo_common::api::Profiles { profiles: vec!["Cruise".into(), "Dog fight".into()], active: Some("Dog fight".into()) };
     fake.reply("POST /api/profiles/Dog%20fight/activate", done(true));
     worker.send(Request::Activate("Dog fight".into()));
-    assert_eq!(next(&worker), Reply::Adopted { config: Box::new(defaults.clone()), profiles: Some(listed.clone()), text: "Switched to Dog fight. Applied to the running emulation.".into() });
+    assert_eq!(next(&worker), Reply::Adopted { config: Box::new(defaults.clone()), profiles: Some(listed.clone()), text: "Switched to Dog fight. The running emulation uses it now.".into() });
     fake.reply("POST /api/profiles/Dog%20fight/activate", done(false));
     worker.send(Request::Activate("Dog fight".into()));
     assert!(matches!(next(&worker), Reply::Adopted { text, .. } if text == "Switched to Dog fight."));
@@ -227,15 +227,15 @@ fn profile_actions_report_what_happened() {
     assert_eq!(next(&worker), Reply::Listed { profiles: listed.clone(), text: "Saved as Dog fight.".into() });
     fake.reply("DELETE /api/profiles/Dog%20fight", done(false));
     worker.send(Request::DeleteProfile("Dog fight".into()));
-    assert_eq!(next(&worker), Reply::Listed { profiles: listed, text: "Deleted Dog fight. The current settings are kept.".into() });
+    assert_eq!(next(&worker), Reply::Listed { profiles: listed, text: "Deleted Dog fight. Your current settings stay as they are.".into() });
     assert_eq!(fake.bodies().last(), Some(&("/api/profiles/Dog%20fight".to_string(), "{}".to_string())));
     // Unknown names fail the same way the daemon says.
     worker.send(Request::Activate("x".into()));
-    assert_eq!(next(&worker), Reply::ProfileFailed("Not switched: The bridge is not answering.".into()));
+    assert_eq!(next(&worker), Reply::ProfileFailed("The profile wasn\u{2019}t switched. The bridge isn\u{2019}t answering.".into()));
     worker.send(Request::SaveAs("x".into()));
-    assert_eq!(next(&worker), Reply::ProfileFailed("Not saved: The bridge is not answering.".into()));
+    assert_eq!(next(&worker), Reply::ProfileFailed("The profile wasn\u{2019}t saved. The bridge isn\u{2019}t answering.".into()));
     worker.send(Request::DeleteProfile("x".into()));
-    assert_eq!(next(&worker), Reply::ProfileFailed("Not deleted: The bridge is not answering.".into()));
+    assert_eq!(next(&worker), Reply::ProfileFailed("The profile wasn\u{2019}t deleted. The bridge isn\u{2019}t answering.".into()));
     // A stale token ends the window whichever action meets it.
     for (key, request) in [("POST /api/profiles/x/activate", Request::Activate("x".into())), ("PUT /api/profiles/x", Request::SaveAs("x".into())), ("DELETE /api/profiles/x", Request::DeleteProfile("x".into()))] {
         let fake = FakeApi::idle();
@@ -257,13 +257,13 @@ fn an_import_becomes_the_saved_settings() {
     assert_eq!(fake.calls()[fake.calls().len() - 2..], [("PUT".into(), "/api/config".into()), ("GET".into(), "/api/config".into())]);
     fake.reply("PUT /api/config", Ok(json!({"saved": true, "running": true}).to_string()));
     worker.send(Request::Import { profile: profile.clone(), name: "old.json".into() });
-    assert!(matches!(next(&worker), Reply::Adopted { text, .. } if text == "Imported old.json. Applied to the running emulation. Save it under a name to keep it as a profile."));
+    assert!(matches!(next(&worker), Reply::Adopted { text, .. } if text == "Imported old.json. The running emulation uses it now. Save it under a name to keep it as a profile."));
     fake.reply("/api/config", Err(ApiError::Rejected("Busy.".into())));
     worker.send(Request::Import { profile: profile.clone(), name: "old.json".into() });
-    assert_eq!(next(&worker), Reply::ProfileFailed("Not imported: Busy.".into()));
+    assert_eq!(next(&worker), Reply::ProfileFailed("The profile wasn\u{2019}t imported. Busy.".into()));
     fake.reply("PUT /api/config", Err(ApiError::Rejected("Invalid profile: version.".into())));
     worker.send(Request::Import { profile: profile.clone(), name: "old.json".into() });
-    assert_eq!(next(&worker), Reply::ProfileFailed("Not imported: Invalid profile: version.".into()));
+    assert_eq!(next(&worker), Reply::ProfileFailed("The profile wasn\u{2019}t imported. Invalid profile: version.".into()));
     let (stale, _) = start(&fake, SLOW);
     fake.reply("PUT /api/config", Err(ApiError::Forbidden));
     stale.send(Request::Import { profile: profile.clone(), name: "old.json".into() });

@@ -201,11 +201,11 @@ fn start_refusals() {
         (Cli { inverse: "--inv-on".into(), ..Default::default() }, "inverse"),
         (Cli { cloak: "weird".into(), ..Default::default() }, hidhide::FAILED),
         (Cli { apps: vec![r"C:\Steam\steam.exe".into()], ..Default::default() }, "Remove Steam"),
-        (Cli { gaming: gaming(&[(STICK, true, true)]), ..Default::default() }, "both supported"),
-        (Cli { gaming: gaming(&[(QUADRANT, true, true), (r"HID\VID_044F&PID_04060", true, true)]), ..Default::default() }, "both supported"),
-        (Cli { gaming: gaming(&[(STICK, false, true), (QUADRANT, true, true)]), ..Default::default() }, "both supported"),
-        (Cli { gaming: gaming(&[(STICK, true, false), (QUADRANT, true, true)]), ..Default::default() }, "both supported"),
-        (Cli { hidden: ["OTHER".to_string()].into(), ..Default::default() }, "other hidden devices"),
+        (Cli { gaming: gaming(&[(STICK, true, true)]), ..Default::default() }, "find both TCA controllers"),
+        (Cli { gaming: gaming(&[(QUADRANT, true, true), (r"HID\VID_044F&PID_04060", true, true)]), ..Default::default() }, "find both TCA controllers"),
+        (Cli { gaming: gaming(&[(STICK, false, true), (QUADRANT, true, true)]), ..Default::default() }, "find both TCA controllers"),
+        (Cli { gaming: gaming(&[(STICK, true, false), (QUADRANT, true, true)]), ..Default::default() }, "find both TCA controllers"),
+        (Cli { hidden: ["OTHER".to_string()].into(), ..Default::default() }, "its list holds other devices"),
         (Cli { gaming: "{}".into(), ..Default::default() }, hidhide::FAILED),
         (Cli { gaming: "[".into(), ..Default::default() }, hidhide::FAILED),
         (Cli { gaming: r#"[{"devices":[{"present":true}]}]"#.into(), ..Default::default() }, hidhide::FAILED),
@@ -368,7 +368,7 @@ fn interrupted_session_journal_is_recovered_or_rejected() {
     assert_eq!((c.hidden.len(), c.cloak.as_str(), c.apps.len()), (0, "--cloak-off", 0));
     for bad in [r#"{"devices":[],"apps":[],"active":"--other"}"#, r#"{"devices":[""],"apps":[],"active":"--cloak-on"}"#, "nope"] {
         std::fs::write(dir.join("hidhide-session.json"), bad).unwrap();
-        assert!(hiding(&cli, &dir).err().unwrap().message.contains("recovery data is invalid"));
+        assert!(hiding(&cli, &dir).err().unwrap().message.contains("couldn’t read its HidHide recovery file"));
     }
     std::fs::write(dir.join("hidhide-session.json"), serde_json::to_string(&journal).unwrap()).unwrap();
     cli.lock().unwrap().fail = Some("--dev-unhide".into());

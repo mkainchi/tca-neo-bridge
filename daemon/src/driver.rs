@@ -109,7 +109,7 @@ impl DriverManager {
         if !self.script.is_file() {
             return self.finish(Notice {
                 title: "Driver package missing",
-                text: format!("{} was not found. Use the release package, which includes the driver folder.", self.script.display()),
+                text: format!("The bridge couldn’t find {}. Extract the release package again and keep its driver folder beside neo-daemon.exe.", self.script.display()),
                 error: true,
             });
         }
@@ -151,7 +151,7 @@ impl DriverManager {
             state.notice = Some(if code == 0 {
                 Notice { title: "Driver installed", text: "The virtual NEO driver is ready. Start emulation from the tray menu.".into(), error: false }
             } else {
-                Notice { title: "Driver installation failed", text: format!("See {} for details.", log.display()), error: true }
+                Notice { title: "Driver installation failed", text: format!("Open {} to see what went wrong.", log.display()), error: true }
             });
             drop(state);
             notify();
