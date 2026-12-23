@@ -203,10 +203,15 @@ impl Shared {
         self.status.lock().unwrap().clone()
     }
 
-    pub fn set_status(&self, status: Status) {
+    /// One line in the private log, for what the status text leaves out. Never pass device paths or serials.
+    pub fn diagnose(&self, text: &str) {
         if let Some(path) = &self.log {
-            append(path, &format!("status {}", status.label()));
+            append(path, text);
         }
+    }
+
+    pub fn set_status(&self, status: Status) {
+        self.diagnose(&format!("status {}", status.label()));
         *self.status.lock().unwrap() = status;
     }
 }

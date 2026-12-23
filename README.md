@@ -154,7 +154,9 @@ Run `neo-daemon.exe --data <folder>` to use another folder.
 | "Connect a supported Thrustmaster HOTAS (or tick your controllers…)" | Plug your controllers in. For another brand, tick it on the **Controllers** page. |
 | Configure… shows nothing, or the window closes with an *internal error* message | Check `neo-config.log` (see *Files and data*) and attach it to a test report. If Configure… says `neo-config.exe` is missing, extract the release package again, keeping it beside `neo-daemon.exe`. |
 | "HidHide must detect the selected controllers" | Reconnect them, close HidHide's configuration client, and start emulation again. |
-| Other HidHide errors | Install HidHide, close its configuration client, remove Steam from its application list, turn *inverse application cloak* off. |
+| Windows blocked a file, or nothing opens when you start the bridge | Smart App Control or a work PC's security policy may have blocked it. In Event Viewer, open **Applications and Services Logs › Microsoft › Windows › CodeIntegrity › Operational** and find event 3077. Open a [bug report](https://github.com/mkainchi/tca-neo-bridge/issues/new?template=bug-report.yml) with the name of the file it lists. We don't have a fix for this yet. |
+| The bridge isn't in HidHide's Applications list | The bridge adds itself when emulation starts and removes itself when emulation stops. You don't need to add it yourself. |
+| Any other HidHide message | Follow the message, then start emulation again. If it comes back, open a [bug report](https://github.com/mkainchi/tca-neo-bridge/issues/new?template=bug-report.yml) and attach `neo-daemon.log` (see *Files and data*). |
 | "The virtual NEO could not start / did not appear" | Use **Install driver…** (or **Reinstall driver…**) and make sure the app runs as administrator. |
 | "Creating the virtual NEO requires administrator rights" | Restart `neo-daemon.exe` with **Run as administrator**. |
 | "The report pipe is already in use" | Another bridge is running, maybe the stable one. Quit it. |

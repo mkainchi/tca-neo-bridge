@@ -1,0 +1,33 @@
+name: Bug report
+description: Tell us what went wrong with the bridge.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Bridge version
+      description: Copy it from the name of the zip file, for example 0.4.0.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Tell us what you did, what you expected, and what you saw.
+    validations:
+      required: true
+  - type: input
+    id: message
+    attributes:
+      label: Message
+      description: Copy the full message from the notification or the configuration window.
+  - type: textarea
+    id: log
+    attributes:
+      label: Bridge log
+      description: Attach `neo-daemon.log` from `%LOCALAPPDATA%\tca-neo-bridge`. It doesn't contain device paths or serial numbers.
+  - type: input
+    id: blocked-file
+    attributes:
+      label: Blocked file
+      description: If Windows blocked a file, enter the file name from event 3077. Leave out the folder, because it can contain your user name.
