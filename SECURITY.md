@@ -4,7 +4,7 @@ TCA-NEO bridge installs a driver and runs with administrator rights, so this fil
 
 ## The driver runs in user mode
 
-`neohid` is a UMDF2 (User-Mode Driver Framework) HID minidriver. It runs inside Windows' `WUDFHost.exe` process under the LocalService account, below Microsoft's inbox `mshidumdf.sys` pass-through. It is not a kernel driver: a fault in it ends one host process instead of crashing Windows. Its only input is a local named pipe that the daemon writes to (see below).
+`neohid` is a UMDF2 (User-Mode Driver Framework) HID minidriver. It runs inside Windows’ `WUDFHost.exe` process under the LocalService account, below Microsoft’s inbox `mshidumdf.sys` pass-through. It isn’t a kernel driver. If it fails, one host process ends and Windows keeps running. Its only input is a local named pipe that the daemon writes to (see below).
 
 ## Driver signing: a single-use certificate created on your PC
 
@@ -18,14 +18,14 @@ Because the private key no longer exists, the certificate you trusted can never 
 
 ## Data flow and network
 
-- **Daemon → driver:** the pipe `\\.\pipe\neo-hid-v1` accepts local clients only. Its ACL grants the daemon's user full access and LocalService/SYSTEM (the UMDF host accounts) read access. Frames are fixed-size and validated; anything malformed is discarded and the driver falls back to neutral input.
+- **Daemon → driver:** the pipe `\\.\pipe\neo-hid-v1` accepts local clients only. Its ACL grants the daemon’s user full access and LocalService/SYSTEM (the UMDF host accounts) read access. Frames are fixed-size and validated; anything malformed is discarded and the driver falls back to neutral input.
 - **Configuration API:** served on `127.0.0.1` only, on a random port, for `neo-config.exe`. Every call needs a random per-launch token, which the daemon hands to the app on its standard input (never on a command line, in the environment or in a URL), and an exact `Host` header, which blocks DNS-rebinding attacks. No page is served; responses send `Content-Security-Policy: default-src 'none'`.
 - **No telemetry,** no update checks and no outbound connections of any kind.
 - **Logs** (`%LOCALAPPDATA%\tca-neo-bridge`) hold status changes and errors only, never device instance paths or serial numbers.
 
 ## Controller isolation
 
-During emulation, HidHide hides the physical TCA devices from every program except the daemon, so the game sees only the virtual NEO. The daemon records what it changed and restores HidHide's previous state when emulation stops, including after a crash, at the next start.
+During emulation, HidHide hides your TCA from every program except the daemon, so the game sees only the virtual NEO. The daemon records what it changed and restores HidHide’s previous state when emulation stops, including after a crash, at the next start.
 
 ## Reporting a vulnerability
 

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub const AC8: &str = "2288340";
 
 pub const STEAM_RUNNING: &str = "Steam was already running when emulation started, so it may still see the TCA instead of the NEO. Restart Steam, then the game.";
-pub const STEAM_INPUT: &str = "Steam Input is on for ACE COMBAT 8, so Steam remaps the NEO. In Steam, open the game's Properties › Controller and choose Disable Steam Input.";
+pub const STEAM_INPUT: &str = "Steam Input is on for ACE COMBAT 8, so Steam remaps the NEO. In Steam, open the game’s Properties › Controller and choose Disable Steam Input.";
 
 fn run(runner: &Runner, tool: &Path, args: &[&str]) -> Option<String> {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();

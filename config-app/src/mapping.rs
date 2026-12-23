@@ -126,7 +126,7 @@ pub fn mode_label(mode: Mode) -> &'static str {
 pub fn mode_card(mode: Mode) -> (&'static str, &'static str) {
     match mode {
         Mode::Hold => ("Hold", "While held"),
-        Mode::Pulse => ("Pulse", "On switch-on"),
+        Mode::Pulse => ("Pulse", "When turned on"),
         Mode::PulseChange => ("On change", "On and off"),
         Mode::Toggle => ("Toggle", "Each press flips"),
         Mode::Repeat => ("Repeat", "While held"),
@@ -138,10 +138,10 @@ pub const MODES: [Mode; 5] = [Mode::Hold, Mode::Pulse, Mode::PulseChange, Mode::
 pub fn mode_help(mode: Mode) -> &'static str {
     match mode {
         Mode::Hold => "The NEO button stays pressed while the control is on. A latched switch keeps it held.",
-        Mode::Pulse => "One short press when the control turns on. Good for the mode selector: one flare burst, not a stream.",
+        Mode::Pulse => "One short press when the control turns on. On the mode selector, it gives one burst of flares instead of a stream.",
         Mode::PulseChange => "One short press each time the control moves, on and off. Turning ENG 1 on and off toggles Autopilot on and off.",
         Mode::Toggle => "Each press turns the NEO button on or off, like a latch for a momentary button.",
-        Mode::Repeat => "Short presses again and again while held, at the Timing interval: rapid flares or gun bursts.",
+        Mode::Repeat => "Repeats short presses while the control is held, at the interval set under Timing. Use it for rapid flares or gun bursts.",
     }
 }
 
@@ -187,9 +187,9 @@ impl Slot {
 
     pub fn help(self) -> &'static str {
         match self {
-            Slot::Press => "Tap or hold, by its behaviour.",
-            Slot::Long => "Held for the long-press time: these targets are held until release, instead of the press.",
-            Slot::Double => "Two taps within the double-tap window: one short press of these targets.",
+            Slot::Press => "A press follows the behaviour you choose below.",
+            Slot::Long => "Hold the control for the long-press time to send these targets until you release it, instead of the press.",
+            Slot::Double => "Tap twice within the double-tap window to send one short press of these targets.",
         }
     }
 }

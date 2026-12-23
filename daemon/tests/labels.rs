@@ -32,14 +32,14 @@ fn parse_validates_every_field() {
     let bad = |entries: Vec<Entry>| labels::parse(&serde_json::to_string(&entries).unwrap()).unwrap_err();
     assert!(bad(vec![entry("  ", &["s1"])]).contains("1 to 60"));
     assert!(bad(vec![entry(&"x".repeat(61), &["s1"])]).contains("1 to 60"));
-    assert!(bad(vec![entry("a", &[])]).contains("detected"));
-    assert!(bad(vec![entry("a", &["s1"; 9])]).contains("detected"));
-    assert!(bad(vec![entry("a", &["zz"])]).contains("detected"));
+    assert!(bad(vec![entry("a", &[])]).contains("1 to 8 known TCA controls"));
+    assert!(bad(vec![entry("a", &["s1"; 9])]).contains("1 to 8 known TCA controls"));
+    assert!(bad(vec![entry("a", &["zz"])]).contains("1 to 8 known TCA controls"));
     let mut long = entry("a", &["s1"]);
     long.mapping = "m".repeat(201);
-    assert!(bad(vec![long]).contains("too long"));
-    assert!(bad(vec![entry("a", &["s1"]); 201]).contains("At most"));
-    assert!(labels::parse("{").unwrap_err().starts_with("Invalid recordings"));
+    assert!(bad(vec![long]).contains("at most 200 characters"));
+    assert!(bad(vec![entry("a", &["s1"]); 201]).contains("full at 200 entries"));
+    assert!(labels::parse("{").unwrap_err().starts_with("The correction log isn’t valid"));
     assert!(labels::parse(r#"[{"label":"a","sources":["s1"],"mapping":"","extra":1}]"#).is_err());
 }
 
@@ -51,8 +51,8 @@ fn load_and_save_round_trip_and_failures() {
     labels::save(&path, &[entry("5", &["s12"])]).unwrap();
     assert_eq!(labels::load(&path).unwrap(), [entry("5", &["s12"])]);
     assert!(!dir.join("label-map.tmp").exists());
-    assert!(labels::save(&dir.join("missing").join("x.json"), &[]).unwrap_err().contains("could not be saved"));
-    assert_eq!(labels::load(&dir).unwrap_err(), "The recordings could not be read.");
+    assert!(labels::save(&dir.join("missing").join("x.json"), &[]).unwrap_err().contains("couldn’t save label-map.json"));
+    assert_eq!(labels::load(&dir).unwrap_err(), "The bridge couldn’t read label-map.json.");
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn api_reads_and_replaces_recordings_next_to_the_profile() {
     assert_eq!(call("GET", "").1["labels"][0]["label"], "5");
     let (status, error) = call("PUT", "[]x");
     assert_eq!(status, 400);
-    assert!(error["error"].as_str().unwrap().starts_with("Invalid recordings"));
+    assert!(error["error"].as_str().unwrap().starts_with("The correction log isn’t valid"));
     std::fs::write(dir.join("label-map.json"), "nope").unwrap();
     assert_eq!(call("GET", "").0, 400);
 }

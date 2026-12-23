@@ -20,19 +20,19 @@ pub fn valid_source(key: &str) -> bool {
 }
 
 pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
-    let entries: Vec<Entry> = serde_json::from_str(text).map_err(|e| format!("Invalid recordings: {e}."))?;
+    let entries: Vec<Entry> = serde_json::from_str(text).map_err(|e| format!("The correction log isn’t valid: {e}."))?;
     if entries.len() > MAX_ENTRIES {
-        return Err(format!("At most {MAX_ENTRIES} recordings."));
+        return Err(format!("The correction log is full at {MAX_ENTRIES} entries. Remove some on the Log tab, then try again."));
     }
     for entry in &entries {
         if entry.label.trim().is_empty() || entry.label.chars().count() > 60 {
-            return Err("Each printed label needs 1 to 60 characters.".into());
+            return Err("Each log entry needs a label of 1 to 60 characters.".into());
         }
         if entry.sources.is_empty() || entry.sources.len() > 8 || !entry.sources.iter().all(|s| valid_source(s)) {
-            return Err("Each recording needs the detected TCA controls.".into());
+            return Err("Each log entry needs 1 to 8 known TCA controls.".into());
         }
         if entry.mapping.chars().count() > 200 {
-            return Err("Mapping description is too long.".into());
+            return Err("A mapping description in the correction log can have at most 200 characters.".into());
         }
     }
     Ok(entries)

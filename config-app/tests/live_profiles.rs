@@ -166,8 +166,8 @@ fn import_export_and_print_go_through_the_dialogs() {
     let dir = temp("files");
     let fake = FakeApi::idle();
     let mut harness = open_with_files(&fake, dir.clone());
-    click(&mut harness, "Profile: Unsaved profile");
-    harness.get_by_label("No saved profiles yet. Save the current one under a name.");
+    click(&mut harness, "Profile: Unnamed profile");
+    harness.get_by_label("Your saved profiles will appear here. Save your settings under a name to add one.");
     // Cancelled dialogs change nothing.
     click(&mut harness, "Import a profile file");
     click(&mut harness, "Export the saved settings");
@@ -182,7 +182,7 @@ fn import_export_and_print_go_through_the_dialogs() {
     assert!(fake.bodies().iter().any(|(path, body)| path == "/api/config" && body.contains("\"version\"")));
     dialogs::CHOSEN.set(Some(dir.join("Missing.json").to_string_lossy().into_owned()));
     click(&mut harness, "Import a profile file");
-    assert_eq!(note(&harness), Some(("Not imported: Missing.json could not be read.".into(), true)));
+    assert_eq!(note(&harness), Some(("The bridge couldn\u{2019}t read Missing.json, so nothing was imported.".into(), true)));
     // Export suggests the bridge's name when no profile is active.
     let out = dir.join("Out.json");
     dialogs::CHOSEN.set(Some(out.to_string_lossy().into_owned()));
@@ -194,7 +194,7 @@ fn import_export_and_print_go_through_the_dialogs() {
     click(&mut harness, "Print cheat sheet");
     let sheet = dir.join("tca-neo-bridge-cheat-sheet.html");
     assert_eq!(dialogs::OPENED.take(), [sheet.to_string_lossy().into_owned()]);
-    assert!(std::fs::read_to_string(&sheet).unwrap().contains("<p>Profile: Unsaved profile</p>"));
+    assert!(std::fs::read_to_string(&sheet).unwrap().contains("<p>Profile: Unnamed profile</p>"));
     // Nothing to print before the profile loads.
     harness.state_mut().state.saved = None;
     harness.state_mut().state.menu.want = Some(neo_config::state::Want::Print);
@@ -208,7 +208,7 @@ fn a_cheat_sheet_that_cannot_be_written_is_reported() {
     let fake = FakeApi::idle();
     let mut harness = open_with_files(&fake, std::env::temp_dir().join("neo-config-missing").join("nested"));
     click(&mut harness, "Print cheat sheet");
-    assert_eq!(note(&harness), Some(("Not printed: the cheat sheet could not be written.".into(), true)));
+    assert_eq!(note(&harness), Some(("The bridge couldn\u{2019}t save the cheat sheet to your temporary folder. Check that your disk isn\u{2019}t full, then try again.".into(), true)));
     assert!(dialogs::OPENED.take().is_empty());
 }
 
@@ -248,9 +248,9 @@ fn the_profile_menu_switches_saves_and_deletes() {
     assert_eq!((note(&harness), harness.state().state.menu.name.as_str()), (Some(("Saved as Attack.".into(), false)), ""));
     // Delete asks first.
     click(&mut harness, "Delete");
-    click(&mut harness, "Delete Attack? Click again");
+    click(&mut harness, "Click again to delete Attack");
     settle(&mut harness, |app| app.state.profiles.active.is_none());
-    assert_eq!(note(&harness), Some(("Deleted Attack. The current settings are kept.".into(), false)));
+    assert_eq!(note(&harness), Some(("Deleted Attack. Your current settings stay as they are.".into(), false)));
     // A failure is shown in the menu.
     click(&mut harness, "Dogfight");
     settle(&mut harness, |app| app.state.menu.note.as_ref().is_some_and(|(_, error)| *error));
@@ -259,10 +259,10 @@ fn the_profile_menu_switches_saves_and_deletes() {
     harness.key_press(Key::Escape);
     harness.run_ok();
     assert!(!harness.state().state.menu.open);
-    click(&mut harness, "Profile: Unsaved profile");
-    click(&mut harness, "Profile: Unsaved profile");
+    click(&mut harness, "Profile: Unnamed profile");
+    click(&mut harness, "Profile: Unnamed profile");
     assert!(!harness.state().state.menu.open);
-    click(&mut harness, "Profile: Unsaved profile");
+    click(&mut harness, "Profile: Unnamed profile");
     click(&mut harness, "Live");
     assert!(!harness.state().state.menu.open);
 }
@@ -272,7 +272,7 @@ fn the_live_page_waits_for_emulation() {
     let fake = FakeApi::idle();
     let mut harness = open(&fake, WIDE, SLOW);
     click(&mut harness, "Live");
-    harness.get_by_label("Start emulation to see the TCA and what the NEO receives.");
+    harness.get_by_label("Start emulation to see what your TCA sends and the NEO receives.");
     harness.get_by_label("Nothing pressed");
     assert_eq!(harness.get_all_by_label("POV centred").count(), 2);
     harness.snapshot("live-idle-1600x900");

@@ -52,7 +52,7 @@ pub fn page(ui: &mut Ui, state: &State) {
         let Some(monitor) = monitor else {
             let response = egui::Frame::new().inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(widgets::help("Start emulation to see the TCA and what the NEO receives."));
+                ui.label(widgets::help("Start emulation to see what your TCA sends and the NEO receives."));
             });
             let r = response.response.rect;
             ui.painter().extend(egui::Shape::dashed_line(&[r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()], Stroke::new(1.0, theme::LINE_2), 4.0, 3.0));

@@ -2,12 +2,12 @@
 .SYNOPSIS
   Removes the TCA-NEO bridge driver package and untrusts its certificates. Requires administrator rights.
 .DESCRIPTION
-  Quit the daemon first. Your profile in %LOCALAPPDATA%\tca-neo-bridge is not touched.
+  Quit the bridge first. Your profile in %LOCALAPPDATA%\tca-neo-bridge is not touched.
 #>
 $ErrorActionPreference = 'Stop'
 $Subject = 'CN=tca-neo-bridge driver (single use)'
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this script from an elevated (administrator) PowerShell.' }
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Administrator rights are required. Run this script from Terminal (Admin).' }
 $removed = 0
 $blocks = ((pnputil /enum-drivers) -join "`n") -split "`n\s*`n"
 foreach ($block in $blocks | Where-Object { $_ -match '(?i)neohid\.inf' }) {

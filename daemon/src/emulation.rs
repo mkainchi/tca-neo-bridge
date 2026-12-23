@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-pub const RECONNECT_FAILED: &str = "The TCA came back but could not be hidden from the game again. Controls were released; start emulation again.";
+pub const RECONNECT_FAILED: &str = "Your TCA is back, but the bridge couldn’t hide it from the game, so it released every control. Start emulation again.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -85,7 +85,7 @@ pub struct Emulation {
 /// The next-profile combo: activate the saved profile after the active one, and say which (or why not).
 fn next_profile(shared: &Shared) -> Notice {
     let dir = shared.profiles_dir();
-    let next = profiles::next(&dir, profiles::active(&dir).as_deref()).ok_or_else(|| "No saved profiles yet: save one in the configuration window.".to_string());
+    let next = profiles::next(&dir, profiles::active(&dir).as_deref()).ok_or_else(|| "You have no saved profiles yet. Save one in the configuration window.".to_string());
     match next.and_then(|name| shared.activate(&name).map(|_| name)) {
         Ok(name) => Notice { title: "Profile switched", text: format!("Now flying with {name}."), error: false },
         Err(error) => Notice { title: "Profile not switched", text: error, error: true },
@@ -114,7 +114,7 @@ fn run_loop(resources: &mut Resources, hid: HidApi, retry: Duration, shared: &Sh
             *shared.levers.lock().unwrap() = None;
             *shared.monitor.lock().unwrap() = None;
             tca_link(shared, false);
-            shared.notice(Notice { title: "TCA disconnected", text: "Controls released. Waiting for it to return. Avoid unpowered USB hubs.".into(), error: true });
+            shared.notice(Notice { title: "TCA disconnected", text: "The bridge released every control and is waiting for your TCA. Check its USB cable, and avoid unpowered hubs.".into(), error: true });
             notify();
             search = Some(Instant::now() + retry);
         }
@@ -129,7 +129,7 @@ fn run_loop(resources: &mut Resources, hid: HidApi, retry: Duration, shared: &Sh
                         })?;
                         *readers = Some((Reader::spawn(hid, stick), Reader::spawn(hid, quadrant)));
                         tca_link(shared, true);
-                        shared.notice(Notice { title: "TCA reconnected", text: "Back in control. With safe start on, move the throttle to centre once.".into(), error: false });
+                        shared.notice(Notice { title: "TCA reconnected", text: "You’re back in control. If safe start is on, move the throttle to centre once.".into(), error: false });
                         notify();
                         None
                     }

@@ -54,7 +54,7 @@ fn find_pair_opens_exactly_one_of_each_and_closes_the_rest() {
     assert!(tca::find_pair(&hid_api()).is_err()); // stick without quadrant
     state().interfaces.clear();
     state().list_invalid = true;
-    assert!(tca::find_pair(&hid_api()).err().unwrap().contains("could not list"));
+    assert!(tca::find_pair(&hid_api()).err().unwrap().contains("couldn’t list your controllers"));
     state().list_invalid = false;
     let mut bad_open = Interface::new(0x0405, 64);
     bad_open.open = false;
@@ -133,9 +133,9 @@ fn software_device_outcomes() {
     drop(created);
     assert_eq!(state().sw_closed, 1);
     state().sw_result = Some(-1);
-    assert!(SoftwareDevice::create(api, Duration::from_secs(1)).err().unwrap().contains("could not start"));
+    assert!(SoftwareDevice::create(api, Duration::from_secs(1)).err().unwrap().contains("couldn’t start"));
     state().sw_result = None;
-    assert!(SoftwareDevice::create(api, Duration::from_millis(10)).err().unwrap().contains("did not appear"));
+    assert!(SoftwareDevice::create(api, Duration::from_millis(10)).err().unwrap().contains("didn’t appear"));
     state().sw_hr = 0x8007_0005_u32 as i32;
     assert!(SoftwareDevice::create(api, Duration::from_secs(1)).err().unwrap().contains("administrator"));
     state().sw_hr = -2;
@@ -148,13 +148,13 @@ fn pipe_server_streams_frames_reconnects_and_ends_neutral() {
     let _g = guard();
     let api = device_api();
     state().sddl_fail = true;
-    assert!(PipeServer::start(api, "p", Duration::from_millis(1)).err().unwrap().contains("security descriptor"));
+    assert!(PipeServer::start(api, "p", Duration::from_millis(1)).err().unwrap().contains("set up its connection to the driver"));
     {
         let mut s = state();
         s.sddl_fail = false;
         s.pipe_invalid = true;
     }
-    assert!(PipeServer::start(api, "p", Duration::from_millis(1)).err().unwrap().contains("already in use"));
+    assert!(PipeServer::start(api, "p", Duration::from_millis(1)).err().unwrap().contains("already running"));
     {
         let mut s = state();
         s.pipe_invalid = false;
@@ -398,7 +398,7 @@ fn startup_failures_release_everything_and_report_the_first_cause() {
     // Pipe unavailable.
     pair();
     state().pipe_invalid = true;
-    assert!(Emulation::start(&no_tca, shared.clone(), Source::Tca, notify.clone()).err().unwrap().contains("already in use"));
+    assert!(Emulation::start(&no_tca, shared.clone(), Source::Tca, notify.clone()).err().unwrap().contains("already running"));
     state().pipe_invalid = false;
     // Device missing, and restoring HidHide then fails: the cleanup failure wins, and the log has both.
     let (restore_fails, fail) = deps(None, dir.clone());
@@ -415,10 +415,10 @@ fn startup_failures_release_everything_and_report_the_first_cause() {
     assert_eq!(Emulation::start(&wrapped, shared.clone(), Source::Tca, notify.clone()).err().unwrap(), neo_daemon::hidhide::NOT_RESTORED);
     let text = std::fs::read_to_string(&log).unwrap();
     let lines: Vec<&str> = text.lines().rev().take(2).collect();
-    assert!(lines[1].contains(" start failed: The virtual NEO could not start.") && lines[0].ends_with(" restore failed: --dev-unhide: exit 0x1"), "{lines:?}");
+    assert!(lines[1].contains(" start failed: The virtual NEO couldn’t start.") && lines[0].ends_with(" restore failed: --dev-unhide: exit 0x1"), "{lines:?}");
     // Device failure with clean restore reports the device error.
     let (device_fails, _) = deps(None, temp("failures2"));
-    assert!(Emulation::start(&device_fails, shared, Source::Tca, notify).err().unwrap().contains("could not start"));
+    assert!(Emulation::start(&device_fails, shared, Source::Tca, notify).err().unwrap().contains("couldn’t start"));
 }
 
 #[test]

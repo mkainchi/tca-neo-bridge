@@ -56,7 +56,7 @@ pub fn menu(ctx: &egui::Context, state: &mut State, picker: Rect) -> Vec<Request
             ui.label(cap("Switch profile"));
             let names = state.profiles.profiles.clone();
             if names.is_empty() {
-                ui.label(widgets::help("No saved profiles yet. Save the current one under a name."));
+                ui.label(widgets::help("Your saved profiles will appear here. Save your settings under a name to add one."));
             }
             for name in names {
                 let active = state.profiles.active.as_deref() == Some(name.as_str());
@@ -68,7 +68,7 @@ pub fn menu(ctx: &egui::Context, state: &mut State, picker: Rect) -> Vec<Request
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width() - 84.0, 30.0), Sense::hover());
                 ui.painter().rect_filled(rect, CornerRadius::same(3), theme::GROUND);
                 let border = if state.menu.invalid { theme::HAZARD } else { theme::LINE_2 };
-                let edit = egui::TextEdit::singleline(&mut state.menu.name).font(mono(12.0)).char_limit(40).hint_text("Name, e.g. Dogfight").frame(Frame::NONE).margin(Margin::ZERO);
+                let edit = egui::TextEdit::singleline(&mut state.menu.name).font(mono(12.0)).char_limit(40).hint_text("Name, like Dogfight").frame(Frame::NONE).margin(Margin::ZERO);
                 let field = ui.put(rect.shrink2(Vec2::new(8.0, 6.0)), edit);
                 ui.ctx().accesskit_node_builder(field.id, |node| node.set_label("New profile name"));
                 ui.painter().rect_stroke(rect, CornerRadius::same(3), Stroke::new(1.0, if field.has_focus() { theme::ACCENT } else { border }), StrokeKind::Inside);
@@ -87,7 +87,7 @@ pub fn menu(ctx: &egui::Context, state: &mut State, picker: Rect) -> Vec<Request
                 }
                 let active = state.profiles.active.clone();
                 let text = match (&active, state.menu.confirm_delete) {
-                    (Some(name), true) => format!("Delete {name}? Click again"),
+                    (Some(name), true) => format!("Click again to delete {name}"),
                     _ => "Delete".to_string(),
                 };
                 if widgets::button(ui, &text, &text, Kind::Hazard, active.is_some()) {

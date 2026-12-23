@@ -37,12 +37,12 @@ impl Page {
 
     pub fn help(self) -> &'static str {
         match self {
-            Page::Mapping => "Press a TCA control to select it; its NEO targets light up as you press.",
-            Page::Axes => "Move the stick: the dot and every meter follow it through your unsaved settings.",
-            Page::Throttle => "Move the levers: the needle, zone and NEO throttle follow them live.",
-            Page::Camera => "Press the hat or move your head: the hold and camera output show live.",
-            Page::Helpers => "Hold a helper or tap a button: states and the press timeline update as you do.",
-            Page::Live => "Everything the TCA sends and what the NEO receives, right now.",
+            Page::Mapping => "Press a TCA control to select it. Its NEO targets light up as you press.",
+            Page::Axes => "Move the stick. The dot and every meter follow it, using your unsaved settings.",
+            Page::Throttle => "Move the levers. The needle, zone and NEO throttle follow them.",
+            Page::Camera => "Press the hat or move your head to see the hold and camera output.",
+            Page::Helpers => "Hold a helper or tap a button to see its state and the press timeline update.",
+            Page::Live => "See everything your TCA sends and the NEO receives.",
         }
     }
 }
@@ -80,9 +80,9 @@ pub fn pills(status: &str, links: Option<&Links>) -> Pills {
         status: tone,
         tca: match links {
             _ if validation => (Tone::Busy, "Source: validation stream"),
-            Some(links) if links.tca => (Tone::Ok, "TCA: sidestick + quadrant open"),
+            Some(links) if links.tca => (Tone::Ok, "TCA: connected"),
             Some(_) => (Tone::Busy, "TCA: reconnecting\u{2026}"),
-            None => (Tone::Off, "TCA: not open"),
+            None => (Tone::Off, "TCA: not in use"),
         },
         hidhide: match links {
             Some(links) if links.hidden => (Tone::Ok, "HidHide: TCA hidden"),
@@ -90,8 +90,8 @@ pub fn pills(status: &str, links: Option<&Links>) -> Pills {
             _ => (Tone::Off, "HidHide: off"),
         },
         neo: match links {
-            Some(links) if links.virtual_neo => (Tone::Ok, "Virtual NEO present"),
-            _ => (Tone::Off, "Virtual NEO: absent"),
+            Some(links) if links.virtual_neo => (Tone::Ok, "Virtual NEO: on"),
+            _ => (Tone::Off, "Virtual NEO: off"),
         },
     }
 }
@@ -186,11 +186,11 @@ impl State {
                 self.map.emulating = config.links.is_some();
                 self.links = config.links;
                 self.warnings = config.warnings;
-                self.note = profiles.as_ref().err().map(|error| format!("Saved profiles could not be listed: {error}"));
+                self.note = profiles.as_ref().err().map(|error| format!("The bridge couldn\u{2019}t list your saved profiles. {error}"));
                 self.profiles = profiles.unwrap_or(Profiles { profiles: Vec::new(), active: None });
                 match labels {
                     Ok(labels) => self.map.labels = labels,
-                    Err(error) => self.map.note = Some(format!("Earlier corrections could not be loaded: {error}")),
+                    Err(error) => self.map.note = Some(format!("The correction log didn\u{2019}t load. {error}")),
                 }
                 // A preview already running is the draft to keep editing.
                 self.settings.show(config.preview.clone().unwrap_or_else(|| config.config.clone()));
@@ -291,7 +291,7 @@ impl State {
     /// Switching or importing replaces the saved settings: unsaved edits must be saved or discarded first.
     fn unsaved(&mut self) -> bool {
         if self.settings.dirty {
-            self.menu.note = Some(("Save or discard unsaved settings first.".into(), true));
+            self.menu.note = Some(("Save or discard your unsaved settings first.".into(), true));
         }
         self.settings.dirty
     }
@@ -335,7 +335,7 @@ impl State {
         match serde_json::from_str(text) {
             Ok(profile) => vec![Request::Import { profile, name: name.into() }],
             Err(error) => {
-                self.menu.note = Some((format!("Not imported: Invalid profile: {error}."), true));
+                self.menu.note = Some((format!("The profile wasn\u{2019}t imported. This isn\u{2019}t a valid profile: {error}."), true));
                 Vec::new()
             }
         }
@@ -347,7 +347,7 @@ impl State {
         let name = path.file_name().map_or(String::new(), |name| name.to_string_lossy().into_owned());
         self.menu.note = Some(match std::fs::write(path, format!("{}\n", neo_common::config::to_json(saved))) {
             Ok(()) => (format!("Exported {name}."), false),
-            Err(_) => (format!("Not exported: {name} could not be written."), true),
+            Err(_) => (format!("The bridge couldn\u{2019}t write {name}. Export it to another folder."), true),
         });
     }
 
@@ -370,6 +370,6 @@ impl State {
     }
 
     pub fn profile_name(&self) -> &str {
-        self.profiles.active.as_deref().unwrap_or("Unsaved profile")
+        self.profiles.active.as_deref().unwrap_or("Unnamed profile")
     }
 }

@@ -325,7 +325,7 @@ impl Settings {
 
     /// The draft changed: say so, and send it to the game while trying it there.
     pub fn changed(&mut self, text: &str) -> Vec<Request> {
-        let text = if self.previewing { "Unsaved changes \u{b7} running in game now." } else { text };
+        let text = if self.previewing { "Your unsaved changes are running in the game now." } else { text };
         self.mark(true, text);
         self.push_preview()
     }
@@ -362,7 +362,7 @@ impl Settings {
                 LeverUser::Yaw => config.yaw_source = YawSource::Twist,
             }
         }
-        let text = if off.is_empty() { "Unsaved changes.".to_string() } else { format!("Unsaved changes: {} turned off, since it uses the quadrant levers too.", off.join(" and ")) };
+        let text = if off.is_empty() { "Unsaved changes.".to_string() } else { format!("Unsaved changes. This turned off {}, because they share the quadrant levers.", off.join(" and ")) };
         self.changed(&text)
     }
 
@@ -406,7 +406,7 @@ impl Settings {
         let axis = self.axis;
         let targets = axis.copy_targets();
         let names: Vec<String> = targets.iter().map(|target| target.name().to_lowercase()).collect();
-        let text = format!("Unsaved: {} settings copied to {}.", axis.name(), names.join(" and "));
+        let text = format!("{} settings copied to {}. Save settings to keep this change.", axis.name(), names.join(" and "));
         self.edit(&text, |config| {
             let tuning = *axis.tuning(config);
             for target in targets {
@@ -419,7 +419,7 @@ impl Settings {
     pub fn reset_axis(&mut self, defaults: &Config) -> Vec<Request> {
         let axis = self.axis;
         let tuning = *axis.tuning(defaults);
-        let requests = self.edit(&format!("Unsaved: {} back to its defaults.", axis.name()), |config| *axis.tuning_mut(config) = tuning);
+        let requests = self.edit(&format!("{} is back to its defaults. Save settings to keep this change.", axis.name()), |config| *axis.tuning_mut(config) = tuning);
         self.fill();
         requests
     }
@@ -427,7 +427,7 @@ impl Settings {
     /// Every setting, every mapping included, back to the defaults (unsaved).
     pub fn reset(&mut self, defaults: &Config) -> Vec<Request> {
         self.show(defaults.clone());
-        self.changed("Unsaved: defaults, including every mapping. Save settings to apply.")
+        self.changed("Every setting and mapping is back to its default. Save settings to keep this change.")
     }
 
     /// A throttle detent set to where the lever is now.
@@ -439,7 +439,7 @@ impl Settings {
             _ => "Boost",
         };
         let axis = self.axis;
-        let requests = self.edit(&format!("Unsaved: {name} captured at {}%.", (travel * 100.0).round()), |config| field.set(config, axis, travel));
+        let requests = self.edit(&format!("{name} is set to {}%. Save settings to keep this change.", (travel * 100.0).round()), |config| field.set(config, axis, travel));
         self.fields.insert(field, format!("{}", (travel * 100.0).round()));
         requests
     }
@@ -457,10 +457,10 @@ impl Settings {
         if self.errors.is_empty() {
             let v = |field| value(&self.fields, field).unwrap_or_default();
             let checks = [
-                (Field::Saturation, v(Field::Saturation) <= v(Field::Deadzone), "Must be beyond the deadzone."),
-                (Field::Repeat, v(Field::Repeat) <= v(Field::Pulse), "Repeat every must be longer than the pulse length."),
-                (Field::Cruise, v(Field::Idle) >= v(Field::Cruise) - v(Field::Band) || v(Field::Cruise) + v(Field::Band) >= v(Field::Boost), "Needs idle < cruise \u{2212} band and cruise + band < boost."),
-                (Field::SplitBack, v(Field::SplitBack) >= v(Field::SplitForward), "Must be below the forward lever threshold."),
+                (Field::Saturation, v(Field::Saturation) <= v(Field::Deadzone), "Enter more than the deadzone."),
+                (Field::Repeat, v(Field::Repeat) <= v(Field::Pulse), "Enter a time longer than the pulse length."),
+                (Field::Cruise, v(Field::Idle) >= v(Field::Cruise) - v(Field::Band) || v(Field::Cruise) + v(Field::Band) >= v(Field::Boost), "Keep idle below the cruise band and boost above it."),
+                (Field::SplitBack, v(Field::SplitBack) >= v(Field::SplitForward), "Enter less than the forward lever threshold."),
             ];
             for (field, wrong, text) in checks {
                 if wrong {
@@ -504,19 +504,19 @@ impl Settings {
     pub fn saved(&mut self, running: bool) {
         self.saving = false;
         self.previewing = false;
-        self.mark(false, if running { "Saved. Applied to the running emulation." } else { "Saved." });
+        self.mark(false, if running { "Your settings are saved. The running emulation uses them now." } else { "Your settings are saved." });
     }
 
     pub fn save_failed(&mut self, error: &str) {
         self.saving = false;
-        self.problem(format!("Not saved: {error}"));
+        self.problem(format!("Your settings weren\u{2019}t saved. {error}"));
     }
 
     /// Back to the saved profile, ending any preview.
     pub fn discard(&mut self, saved: &Config) -> Vec<Request> {
         let requests = self.set_preview(false);
         self.show(saved.clone());
-        self.mark(false, "Changes discarded.");
+        self.mark(false, "Your changes are discarded.");
         requests
     }
 
@@ -552,7 +552,7 @@ impl Settings {
     pub fn previewed(&mut self) -> Vec<Request> {
         self.sending = false;
         if self.previewing {
-            self.mark(true, "Unsaved changes \u{b7} running in game now.");
+            self.mark(true, "Your unsaved changes are running in the game now.");
         }
         if std::mem::take(&mut self.queued) {
             return self.push_preview();
@@ -564,11 +564,11 @@ impl Settings {
         self.sending = false;
         self.queued = false;
         self.previewing = false;
-        self.problem(format!("Preview stopped: {error}"));
+        self.problem(format!("The preview stopped. {error}"));
     }
 
     pub fn preview_end_failed(&mut self, error: &str) {
-        self.problem(format!("Preview not ended: {error}"));
+        self.problem(format!("The preview didn\u{2019}t stop. {error}"));
     }
 
     /// Another profile is now the saved settings (switched to or imported): it replaces the draft.
@@ -581,14 +581,14 @@ impl Settings {
     /// The window opened on a preview already running: the draft is that preview.
     pub fn resume_preview(&mut self) {
         self.previewing = true;
-        self.mark(true, "Unsaved changes \u{b7} running in game now.");
+        self.mark(true, "Your unsaved changes are running in the game now.");
     }
 
     /// The daemon ended the preview itself (emulation stopped).
     pub fn preview_gone(&mut self) {
         if self.previewing && !self.sending {
             self.previewing = false;
-            self.mark(true, "Unsaved changes \u{b7} the preview ended with emulation.");
+            self.mark(true, "Unsaved changes. The preview ended when emulation stopped.");
         }
     }
 
@@ -596,7 +596,7 @@ impl Settings {
     pub fn leave(&mut self) -> Vec<Request> {
         let requests = self.set_preview(false);
         if !requests.is_empty() {
-            self.mark(true, "Unsaved changes \u{b7} preview ended when you left the settings.");
+            self.mark(true, "Unsaved changes. The preview ended when you left the settings.");
         }
         requests
     }
@@ -620,7 +620,7 @@ impl Settings {
     }
 
     pub fn clear_single(&mut self, kind: Kind) -> Vec<Request> {
-        let text = format!("Unsaved: {} off.", if kind == Kind::Precision { "precision aiming" } else { "shift layer" });
+        let text = format!("{} is off. Save settings to keep this change.", if kind == Kind::Precision { "Precision aiming" } else { "The shift layer" });
         self.edit(&text, |config| Self::set_single(config, kind, None))
     }
 
@@ -638,7 +638,7 @@ impl Settings {
             self.start_capture(kind);
             return Vec::new();
         };
-        let text = if capture.keys.is_empty() { format!("Unsaved: {} combo off.", kind.text()) } else { format!("Unsaved: new {} combo.", kind.text()) };
+        let text = if capture.keys.is_empty() { format!("The {} combo is off. Save settings to keep this change.", kind.text()) } else { format!("The {} combo is set. Save settings to keep this change.", kind.text()) };
         self.edit(&text, |config| {
             if kind == Kind::Pause {
                 config.combos.pause = capture.keys;
@@ -649,7 +649,7 @@ impl Settings {
     }
 
     pub fn clear_combo(&mut self, kind: Kind) -> Vec<Request> {
-        self.edit(&format!("Unsaved: {} combo off.", kind.text()), |config| {
+        self.edit(&format!("The {} combo is off. Save settings to keep this change.", kind.text()), |config| {
             if kind == Kind::Pause {
                 config.combos.pause.clear();
             } else {
@@ -675,7 +675,7 @@ impl Settings {
             Some(kind @ (Kind::Precision | Kind::Shift)) if !buttons.is_empty() => {
                 let key = buttons[0].clone();
                 self.capture = None;
-                let text = format!("Unsaved: hold {} for {}.", mapping::label(&key), kind.text());
+                let text = format!("Hold {} for {}. Save settings to keep this change.", mapping::label(&key), kind.text());
                 self.edit(&text, |config| Self::set_single(config, kind, Some(key)))
             }
             Some(Kind::Pause | Kind::Next) => {

@@ -29,8 +29,8 @@ fn replies_map_to_bodies_refusals_and_failures() {
     assert_eq!(api::reply(b"HTTP/1.1 200 OK\r\nA: b\r\n\r\n{\"x\":1}"), Ok("{\"x\":1}".into()));
     assert_eq!(api::reply(b"HTTP/1.1 403 Forbidden\r\n\r\n{}"), Err(ApiError::Forbidden));
     assert_eq!(api::reply(b"HTTP/1.1 400 Bad Request\r\n\r\n{\"error\":\"No.\"}"), Err(ApiError::Rejected("No.".into())));
-    assert_eq!(api::reply(b"HTTP/1.1 404 Not Found\r\n\r\nNot found"), Err(ApiError::Rejected("The daemon refused the request.".into())));
-    assert_eq!(api::reply(b"HTTP/1.1 400 Bad Request\r\n\r\n{\"other\":1}"), Err(ApiError::Rejected("The daemon refused the request.".into())));
+    assert_eq!(api::reply(b"HTTP/1.1 404 Not Found\r\n\r\nNot found"), Err(ApiError::Rejected("The bridge refused this request without giving a reason. Use neo-daemon.exe and neo-config.exe from the same release.".into())));
+    assert_eq!(api::reply(b"HTTP/1.1 400 Bad Request\r\n\r\n{\"other\":1}"), Err(ApiError::Rejected("The bridge refused this request without giving a reason. Use neo-daemon.exe and neo-config.exe from the same release.".into())));
     for broken in [&b"HTTP/1.1 500 Oops\r\n\r\n"[..], b"HTTP/1.1 200 OK", b"garbage\r\n\r\n", b"\xff\r\n\r\n"] {
         assert_eq!(api::reply(broken), Err(ApiError::Unreachable));
     }
@@ -54,7 +54,7 @@ fn the_daemon_answers_with_the_shared_reply_types() {
     let profiles: Profiles = serde_json::from_str(&client.call("GET", "/api/profiles", None).unwrap()).unwrap();
     assert_eq!((profiles.profiles.len(), profiles.active), (0, None));
     // The daemon's own refusals.
-    assert!(matches!(client.call("PUT", "/api/preview", Some("{")), Err(ApiError::Rejected(message)) if message.starts_with("Invalid profile")));
+    assert!(matches!(client.call("PUT", "/api/preview", Some("{")), Err(ApiError::Rejected(message)) if message.starts_with("This isn\u{2019}t a valid profile")));
     assert_eq!(Http::new(server.port, "stale".into()).call("GET", "/api/live", None), Err(ApiError::Forbidden));
     drop(server);
     assert_eq!(client.call("GET", "/api/live", None), Err(ApiError::Unreachable));

@@ -102,7 +102,7 @@ fn steam(path: &str) -> bool {
 impl Hiding {
     /// Recovers (restores) a journal left by an interrupted session before anything else.
     pub fn new(cli: Option<PathBuf>, runner: Runner, local: &Path, applications: &[String]) -> Result<Self, Failure> {
-        let cli = cli.ok_or("Install HidHide before emulating.")?;
+        let cli = cli.ok_or("Install HidHide, then start emulation again.")?;
         let mut seen = BTreeSet::new();
         let applications: Vec<String> = applications.iter().filter(|a| seen.insert(a.to_string())).cloned().collect();
         let mut hiding = Self { cli, runner, journal: local.join("hidhide-session.json"), applications, state: None, expected: BTreeSet::new() };
@@ -110,7 +110,7 @@ impl Hiding {
             let state: Journal = serde_json::from_str(&text)
                 .ok()
                 .filter(|j: &Journal| ["--cloak-on", "--cloak-off"].contains(&j.active.as_str()) && j.devices.iter().chain(&j.apps).all(|v| !v.is_empty()))
-                .ok_or("HidHide recovery data is invalid. Restore controller visibility in its configuration client before removing the private recovery journal.")?;
+                .ok_or(r"The bridge couldn’t read its HidHide recovery file, so your TCA may still be hidden. Unhide it in the HidHide Configuration Client, then delete hidhide-session.json from %LOCALAPPDATA%\tca-neo-bridge.")?;
             hiding.state = Some(state);
             hiding.close().map_err(|failure| Failure { detail: format!("restoring the last session: {}", failure.detail), ..failure })?;
         }
@@ -182,11 +182,11 @@ impl Hiding {
         let stick = self.devices(&["0405", "0406"])?;
         let quadrant = self.devices(&["0407"])?;
         if stick.is_empty() || quadrant.is_empty() {
-            return Err("HidHide must detect both supported TCA controllers. Reconnect them and retry.".into());
+            return Err("HidHide can’t find both TCA controllers. Reconnect them, then start emulation again.".into());
         }
         let devices: BTreeSet<String> = stick.union(&quadrant).cloned().collect();
         if active == "--cloak-off" && !hidden.is_subset(&devices) {
-            return Err("HidHide has other hidden devices. Enable hiding yourself or clear unused entries before emulating.".into());
+            return Err("Hiding is off in HidHide, but its list holds other devices. In the HidHide Configuration Client, turn hiding on or clear the entries you don’t need, then start emulation again.".into());
         }
         let registered: BTreeSet<String> = apps.iter().map(|a| a.to_lowercase()).collect();
         self.state = Some(Journal {

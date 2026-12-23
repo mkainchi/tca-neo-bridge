@@ -88,7 +88,7 @@ fn select_build_record_undo_and_deselect() {
     click(&mut harness, "NEO 4 (Target select)");
     click(&mut harness, "Record mapping");
     settle(&mut harness, |app| !app.state.map.busy);
-    assert_eq!(harness.state().state.map.note.as_deref(), Some("Not saved: Invalid profile."));
+    assert_eq!(harness.state().state.map.note.as_deref(), Some("Your change wasn\u{2019}t saved. Invalid profile."));
 }
 
 #[test]
@@ -102,8 +102,8 @@ fn inspecting_a_target_shows_what_feeds_it() {
     assert_eq!(harness.state().state.map.side, Side::Buttons);
     assert!(harness.query_by_label("NEO 5: High-G, fed by S5 \u{b7} Q1 \u{b7} Q2 \u{b7} Q9").is_some());
     assert!(harness.query_by_label("NEO POV: Hat, 4 directions \u{b7} pick an arrow on the diagram, fed by U: S16").is_some());
-    assert!(harness.query_by_label("NEO 16: On the hardware, not in the NEO report, fed by \u{2014}").is_some());
-    click(&mut harness, "NEO 11: No AC8 action, fed by S11");
+    assert!(harness.query_by_label("NEO 16: On the hardware, but can\u{2019}t be mapped, fed by \u{2014}").is_some());
+    click(&mut harness, "NEO 11: No game action, fed by S11");
     assert_eq!(harness.state().state.map.reverse, Some(Neo::Button(11)));
     click(&mut harness, "NEO POV up");
     harness.snapshot("mapping-buttons-1600x900");
@@ -178,7 +178,7 @@ fn the_log_lists_corrections_newest_first() {
     harness.snapshot("mapping-log-1280x800");
     click(&mut harness, "Remove Quadrant button 7 from the correction log");
     settle(&mut harness, |app| app.state.map.labels.len() == 1);
-    assert_eq!(harness.state().state.map.note.as_deref(), Some("Removed from the correction log. The mapping itself is unchanged."));
+    assert_eq!(harness.state().state.map.note.as_deref(), Some("Removed from the correction log. The mapping itself hasn\u{2019}t changed."));
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn hover_and_keyboard_focus_show_on_every_control() {
     click(&mut harness, "Sidestick button 1");
     click(&mut harness, "NEO 2 (Missile)");
     let labels = [
-        "Right-hand setup", "Quadrant detent state 10", "Record mapping", "Undo changes", "NEO 3 (Weapon select)", "NEO 16: on the hardware, not in the NEO report",
+        "Right-hand setup", "Quadrant detent state 10", "Record mapping", "Undo changes", "NEO 3 (Weapon select)", "NEO 16: on the hardware, but can\u{2019}t be mapped",
         "Toggle", "Long press", "Shift layer", "Sidestick button 4", "NEO BUTTONS",
     ];
     for label in labels {

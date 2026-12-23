@@ -107,7 +107,7 @@ pub fn handle(request: &Request, shared: &Shared, port: u16, token: &str) -> Res
             200,
             json!({"pressed": *shared.pressed.lock().unwrap(), "levers": *shared.levers.lock().unwrap(), "monitor": *shared.monitor.lock().unwrap(), "paused": shared.paused(), "preview": shared.previewing(), "warnings": *shared.warnings.lock().unwrap(), "status": shared.status().label(), "links": *shared.links.lock().unwrap()}),
         ),
-        _ => json_reply(404, json!({"error": "Unknown request."})),
+        _ => json_reply(404, json!({"error": "The bridge doesn’t recognise this request. Use neo-daemon.exe and neo-config.exe from the same release."})),
     }
 }
 
@@ -138,7 +138,7 @@ fn profile_list(shared: &Shared) -> Response {
 /// `DELETE <name>` removes it.
 fn profile_route(method: &str, rest: &str, shared: &Shared) -> Response {
     let (segment, action) = rest.split_once('/').unwrap_or((rest, ""));
-    let Some(name) = decode(segment) else { return json_reply(400, json!({"error": "Unreadable profile name."})) };
+    let Some(name) = decode(segment) else { return json_reply(400, json!({"error": "The bridge couldn’t read that profile name."})) };
     let dir = shared.profiles_dir();
     let outcome = match (method, action) {
         ("PUT", "") => profiles::save(&dir, &name, &shared.config().1).and_then(|()| profiles::set_active(&dir, Some(&name))),
@@ -147,7 +147,7 @@ fn profile_route(method: &str, rest: &str, shared: &Shared) -> Response {
             Some(active) if active == name => profiles::set_active(&dir, None),
             _ => Ok(()),
         }),
-        _ => return json_reply(404, json!({"error": "Unknown request."})),
+        _ => return json_reply(404, json!({"error": "The bridge doesn’t recognise this request. Use neo-daemon.exe and neo-config.exe from the same release."})),
     };
     match outcome {
         Ok(()) => {
