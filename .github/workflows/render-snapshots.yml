@@ -1,4 +1,4 @@
-# Temporary: renders the window snapshots for this branch. Removed again before merging.
+# Temporary: renders the window snapshots and commits them to this branch. Removed again before merging.
 name: Render snapshots
 
 on:
@@ -6,7 +6,7 @@ on:
     branches: [claude/eloquent-babbage-kprhcf]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   render:
@@ -19,18 +19,13 @@ jobs:
         env:
           UPDATE_SNAPSHOTS: 1
         run: cargo test -p neo-config --locked --no-fail-fast
-      - name: Collect the changed images
+      - name: Commit the changed images
         shell: pwsh
         run: |
-          New-Item -ItemType Directory rendered | Out-Null
-          git status --short
-          git diff --name-only -- config-app/tests/snapshots | ForEach-Object { Copy-Item $_ rendered }
-          Get-ChildItem rendered | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rendered-snapshots
-          path: rendered
-          retention-days: 1
-      - name: Test against the new images
-        shell: pwsh
-        run: cargo test --workspace --locked --no-fail-fast
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git config user.name (git log -1 --format=%an)
+          git config user.email (git log -1 --format=%ae)
+          git add --update -- config-app/tests/snapshots
+          git commit -m 'test(config-app): re-render the window snapshots'
+          git push origin HEAD:claude/eloquent-babbage-kprhcf
