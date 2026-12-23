@@ -186,7 +186,9 @@ Run `neo-daemon.exe --data <folder>` to use another folder.
 | --- | --- |
 | "The virtual NEO could not start / did not appear" | Use **Install driver…** (or **Reinstall driver…**) and make sure the app runs as administrator. |
 | "Creating the virtual NEO requires administrator rights" | Restart `neo-daemon.exe` with **Run as administrator**. |
-| HidHide errors | Install HidHide, close its configuration client, remove Steam from its application list, turn *inverse application cloak* off, reconnect both TCA devices. |
+| Windows blocked a file, or nothing opens when you start the bridge | Smart App Control or a work PC's security policy may have blocked it. In Event Viewer, open **Applications and Services Logs › Microsoft › Windows › CodeIntegrity › Operational** and find event 3077. Open a [bug report](https://github.com/mkainchi/tca-neo-bridge/issues/new?template=bug-report.yml) with the name of the file it lists. We don't have a fix for this yet. |
+| The bridge isn't in HidHide's Applications list | The bridge adds itself when emulation starts and removes itself when emulation stops. You don't need to add it yourself. |
+| Any other HidHide message | Follow the message, then start emulation again. If it comes back, open a [bug report](https://github.com/mkainchi/tca-neo-bridge/issues/new?template=bug-report.yml) and attach `neo-daemon.log`. |
 | "Connect exactly one supported TCA sidestick and one Quadrant" | Plug in both devices, and only one of each. Using another Thrustmaster HOTAS? See [Another Thrustmaster HOTAS?](#another-thrustmaster-hotas) |
 | A control is "stuck" | A quadrant switch set to **Hold** is resting in an active position. Set its **Behaviour** to **Pulse on change** on the Mapping page; see *Default mapping*. |
 | The throttle does nothing after starting | Safe start is waiting: move the throttle lever (or the sidestick slider) to centre once. |
