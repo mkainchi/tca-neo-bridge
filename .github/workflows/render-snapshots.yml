@@ -1,0 +1,36 @@
+# Temporary: renders the window snapshots for this branch. Removed again before merging.
+name: Render snapshots
+
+on:
+  push:
+    branches: [claude/eloquent-babbage-kprhcf]
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Render
+        shell: pwsh
+        env:
+          UPDATE_SNAPSHOTS: 1
+        run: cargo test -p neo-config --locked --no-fail-fast
+      - name: Collect the changed images
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory rendered | Out-Null
+          git status --short
+          git diff --name-only -- config-app/tests/snapshots | ForEach-Object { Copy-Item $_ rendered }
+          Get-ChildItem rendered | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendered-snapshots
+          path: rendered
+          retention-days: 1
+      - name: Test against the new images
+        shell: pwsh
+        run: cargo test --workspace --locked --no-fail-fast
