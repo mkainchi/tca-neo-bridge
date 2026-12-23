@@ -1,4 +1,4 @@
-use neo_daemon::hidhide::{self, Hiding, Journal, Runner};
+use neo_daemon::hidhide::{self, Failure, Hiding, Journal, Runner};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -6,6 +6,15 @@ use std::time::Duration;
 
 const STICK: &str = r"HID\VID_044F&PID_0405&MI_00\7&ABC";
 const QUADRANT: &str = r"HID\VID_044F&PID_0407\7&DEF";
+
+/// How the CLI double fails the command named in `Cli::fail`.
+#[derive(Clone, Copy)]
+enum How {
+    Exit(i32),
+    Killed,
+    Os(i32),
+    Slow,
+}
 
 #[derive(Clone)]
 struct Cli {
@@ -15,6 +24,7 @@ struct Cli {
     inverse: String,
     gaming: String,
     fail: Option<String>,
+    how: How,
     skip: usize,
     garbage: Option<String>,
     log: Vec<String>,
@@ -29,6 +39,7 @@ impl Default for Cli {
             inverse: "--inv-off".into(),
             gaming: gaming(&[(STICK, true, true), (QUADRANT, true, true)]),
             fail: None,
+            how: How::Exit(1),
             skip: 0,
             garbage: None,
             log: Vec::new(),
@@ -49,7 +60,12 @@ fn runner(cli: &Arc<Mutex<Cli>>) -> Runner {
         c.log.push(command.clone());
         if c.fail.as_deref() == Some(args[0].as_str()) {
             if c.skip == 0 {
-                return Ok((Some(1), String::new()));
+                return match c.how {
+                    How::Exit(code) => Ok((Some(code), String::new())),
+                    How::Killed => Ok((None, String::new())),
+                    How::Os(code) => Err(std::io::Error::from_raw_os_error(code)),
+                    How::Slow => Err(std::io::ErrorKind::TimedOut.into()),
+                };
             }
             c.skip -= 1;
         }
@@ -100,8 +116,20 @@ fn apps() -> Vec<String> {
     vec![r"C:\neo\neo-daemon.exe".into(), r"C:\neo\neo-daemon.exe".into()]
 }
 
-fn hiding(cli: &Arc<Mutex<Cli>>, dir: &Path) -> Result<Hiding, String> {
+fn hiding(cli: &Arc<Mutex<Cli>>, dir: &Path) -> Result<Hiding, Failure> {
     Hiding::new(Some(PathBuf::from("HidHideCLI.exe")), runner(cli), dir, &apps())
+}
+
+/// The message and log detail of a failure; the detail must stay free of device and program paths.
+fn told(failure: Failure) -> (String, String) {
+    for private in ["VID_", "neo-daemon", "neo-hidhide", ":\\"] {
+        assert!(!failure.detail.contains(private), "{}", failure.detail);
+    }
+    (failure.message, failure.detail)
+}
+
+fn expect(message: &str, detail: &str) -> (String, String) {
+    (message.into(), detail.into())
 }
 
 #[test]
@@ -130,7 +158,8 @@ fn real_cli_runner_reports_output_exit_and_timeout() {
 #[test]
 fn missing_cli_is_reported() {
     let error = Hiding::new(None, runner(&Arc::new(Mutex::new(Cli::default()))), &temp("missing"), &[]).err().unwrap();
-    assert!(error.contains("Install HidHide"));
+    assert!(error.message.contains("Install HidHide"));
+    assert_eq!(error.message, error.detail); // the message says it all
 }
 
 #[test]
@@ -170,25 +199,27 @@ fn already_hidden_devices_and_registered_apps_are_left_alone() {
 fn start_refusals() {
     let cases: Vec<(Cli, &str)> = vec![
         (Cli { inverse: "--inv-on".into(), ..Default::default() }, "inverse"),
-        (Cli { cloak: "weird".into(), ..Default::default() }, "inverse"),
+        (Cli { cloak: "weird".into(), ..Default::default() }, hidhide::FAILED),
         (Cli { apps: vec![r"C:\Steam\steam.exe".into()], ..Default::default() }, "Remove Steam"),
         (Cli { gaming: gaming(&[(STICK, true, true)]), ..Default::default() }, "both supported"),
         (Cli { gaming: gaming(&[(QUADRANT, true, true), (r"HID\VID_044F&PID_04060", true, true)]), ..Default::default() }, "both supported"),
         (Cli { gaming: gaming(&[(STICK, false, true), (QUADRANT, true, true)]), ..Default::default() }, "both supported"),
         (Cli { gaming: gaming(&[(STICK, true, false), (QUADRANT, true, true)]), ..Default::default() }, "both supported"),
         (Cli { hidden: ["OTHER".to_string()].into(), ..Default::default() }, "other hidden devices"),
-        (Cli { gaming: "{}".into(), ..Default::default() }, "isolation failed"),
-        (Cli { gaming: "[".into(), ..Default::default() }, "isolation failed"),
-        (Cli { gaming: r#"[{"devices":[{"present":true}]}]"#.into(), ..Default::default() }, "isolation failed"),
-        (Cli { garbage: Some("--dev-list".into()), ..Default::default() }, "isolation failed"),
-        (Cli { hidden: [String::new()].into(), ..Default::default() }, "isolation failed"),
-        (Cli { hidden: ["a\"b".to_string()].into(), ..Default::default() }, "isolation failed"),
-        (Cli { garbage: Some("--app-list".into()), ..Default::default() }, "isolation failed"),
+        (Cli { gaming: "{}".into(), ..Default::default() }, hidhide::FAILED),
+        (Cli { gaming: "[".into(), ..Default::default() }, hidhide::FAILED),
+        (Cli { gaming: r#"[{"devices":[{"present":true}]}]"#.into(), ..Default::default() }, hidhide::FAILED),
+        (Cli { garbage: Some("--dev-list".into()), ..Default::default() }, hidhide::FAILED),
+        (Cli { hidden: [String::new()].into(), ..Default::default() }, hidhide::FAILED),
+        (Cli { hidden: ["a\"b".to_string()].into(), ..Default::default() }, hidhide::FAILED),
+        (Cli { garbage: Some("--app-list".into()), ..Default::default() }, hidhide::FAILED),
     ];
     for (state, message) in cases {
         let dir = temp("refusal");
         let mut hiding = hiding(&Arc::new(Mutex::new(state)), &dir).unwrap();
-        assert!(hiding.start().unwrap_err().contains(message), "{message}");
+        let (told, detail) = told(hiding.start().unwrap_err());
+        assert!(told.contains(message), "{message}");
+        assert!(told != hidhide::FAILED || detail.ends_with(": unexpected output"), "{detail}");
     }
 }
 
@@ -203,25 +234,25 @@ fn group_without_device_list_is_ignored() {
 }
 
 #[test]
-fn every_cli_failure_surfaces_the_isolation_error() {
+fn every_cli_failure_names_its_command_and_every_check_its_cause() {
     for failing in ["--dev-list", "--app-list", "--cloak-state", "--inv-state", "--dev-gaming", "--app-reg", "--dev-hide", "--cloak-on"] {
         let dir = temp("fail");
         let cli = Arc::new(Mutex::new(Cli { fail: Some(failing.into()), ..Default::default() }));
-        assert_eq!(hiding(&cli, &dir).unwrap().start().unwrap_err(), hidhide::ERROR, "{failing}");
+        assert_eq!(told(hiding(&cli, &dir).unwrap().start().unwrap_err()), expect(hidhide::FAILED, &format!("{failing}: exit 0x1")));
     }
     let dir = temp("secondgaming");
     let cli = Arc::new(Mutex::new(Cli { fail: Some("--dev-gaming".into()), skip: 1, ..Default::default() }));
-    assert_eq!(hiding(&cli, &dir).unwrap().start().unwrap_err(), hidhide::ERROR);
+    assert_eq!(told(hiding(&cli, &dir).unwrap().start().unwrap_err()), expect(hidhide::FAILED, "--dev-gaming: exit 0x1"));
     for failing in ["--app-list", "--cloak-state", "--inv-state"] {
         let dir = temp("verifycall");
         let cli = Arc::new(Mutex::new(Cli::default()));
         let mut h = hiding(&cli, &dir).unwrap();
         h.start().unwrap();
         cli.lock().unwrap().fail = Some(failing.into());
-        assert_eq!(h.verify().unwrap_err(), hidhide::ERROR, "{failing}");
+        assert_eq!(told(h.verify().unwrap_err()), expect(hidhide::FAILED, &format!("{failing}: exit 0x1")));
     }
     // Second-call failures inside verify (the state flips after start).
-    for (field, value) in [("cloak", "--cloak-off"), ("inverse", "--inv-on")] {
+    for (field, value, message) in [("cloak", "--cloak-off", hidhide::NOT_HIDING), ("inverse", "--inv-on", hidhide::INVERSE)] {
         let dir = temp("verify");
         let cli = Arc::new(Mutex::new(Cli::default()));
         let mut h = hiding(&cli, &dir).unwrap();
@@ -229,7 +260,7 @@ fn every_cli_failure_surfaces_the_isolation_error() {
         let mut c = cli.lock().unwrap();
         if field == "cloak" { c.cloak = value.into() } else { c.inverse = value.into() }
         drop(c);
-        assert_eq!(h.verify().unwrap_err(), hidhide::ERROR);
+        assert_eq!(h.verify().unwrap_err(), message.into());
     }
     for change in 0..4 {
         let dir = temp("verify2");
@@ -237,14 +268,55 @@ fn every_cli_failure_surfaces_the_isolation_error() {
         let mut h = hiding(&cli, &dir).unwrap();
         h.start().unwrap();
         let mut c = cli.lock().unwrap();
-        match change {
-            0 => { c.hidden.clear(); }
-            1 => { c.apps.clear(); }
-            2 => { c.apps.push(r"D:\steamwebhelper.exe".into()); }
-            _ => { c.fail = Some("--dev-list".into()); }
-        }
+        let expected = match change {
+            0 => { c.hidden.clear(); expect(hidhide::NOT_HIDDEN, hidhide::NOT_HIDDEN) }
+            1 => { c.apps.clear(); expect(hidhide::NOT_LISTED, "--app-list: the bridge is not listed (ASCII path: true)") }
+            2 => { c.apps.push(r"D:\steamwebhelper.exe".into()); expect(hidhide::STEAM_LISTED, hidhide::STEAM_LISTED) }
+            _ => { c.fail = Some("--dev-list".into()); expect(hidhide::FAILED, "--dev-list: exit 0x1") }
+        };
         drop(c);
-        assert_eq!(h.verify().unwrap_err(), hidhide::ERROR);
+        assert_eq!(told(h.verify().unwrap_err()), expected);
+    }
+}
+
+#[test]
+fn a_blocked_slow_or_broken_cli_is_told_apart() {
+    let blocked_starts = [4551, 4556, 4557, 4558, 4559, 4580, 4581, 4582].map(|code| (How::Os(code), hidhide::BLOCKED, format!("os error {code}")));
+    let others = [
+        (How::Exit(0xC0E9_0002_u32 as i32), hidhide::BLOCKED, "exit 0xc0e90002".to_string()), // a file it loads was refused
+        (How::Exit(0xC000_0135_u32 as i32), hidhide::FAILED, "exit 0xc0000135".to_string()),
+        (How::Killed, hidhide::FAILED, "killed".to_string()),
+        (How::Slow, hidhide::SLOW, "timed out".to_string()),
+        (How::Os(2), hidhide::NOT_STARTED, "os error 2".to_string()),
+        (How::Os(4555), hidhide::NOT_STARTED, "os error 4555".to_string()),
+    ];
+    for (how, message, cause) in blocked_starts.into_iter().chain(others) {
+        let dir = temp("told-apart");
+        let cli = Arc::new(Mutex::new(Cli { fail: Some("--dev-list".into()), how, ..Default::default() }));
+        assert_eq!(told(hiding(&cli, &dir).unwrap().start().unwrap_err()), expect(message, &format!("--dev-list: {cause}")));
+    }
+}
+
+#[test]
+fn a_bridge_missing_from_the_applications_list_says_whether_its_path_is_ascii() {
+    // HidHide accepts the path but lists it differently.
+    let dir = temp("unlisted");
+    let mut cli = runner(&Arc::new(Mutex::new(Cli::default())));
+    let inner = std::mem::replace(&mut cli, Box::new(|_, _| Ok((Some(0), String::new()))));
+    let garbled: Runner = Box::new(move |path, args| inner(path, args).map(|(code, out)| (code, out.replace('é', "\u{fffd}"))));
+    let mut h = Hiding::new(Some("x".into()), garbled, &dir, &[r"C:\Téa\neo-daemon.exe".to_string()]).unwrap();
+    assert_eq!(told(h.start().unwrap_err()), expect(hidhide::NOT_LISTED, "--app-list: the bridge is not listed (ASCII path: false)"));
+}
+
+#[test]
+fn messages_fit_the_tray_and_say_what_happened_first() {
+    use hidhide::*;
+    for message in [BLOCKED, NOT_STARTED, SLOW, FAILED, NOT_RESTORED, NOT_HIDING, NOT_HIDDEN, NOT_LISTED, INVERSE, STEAM_LISTED, NOT_SAVED] {
+        let units = |text: &str| text.encode_utf16().count();
+        assert!(units(message) <= 255, "balloon: {message}");
+        let (first, _) = message.split_once(". ").unwrap();
+        assert!(units(first) < 100, "tooltip: {message}");
+        assert!(!message.contains("error") && !message.contains("0x") && !message.contains("--"), "{message}");
     }
 }
 
@@ -256,19 +328,25 @@ fn close_failures_and_unwritable_journal() {
         let mut h = hiding(&cli, &dir).unwrap();
         h.start().unwrap();
         cli.lock().unwrap().fail = Some(failing.into());
-        assert_eq!(h.close().unwrap_err(), hidhide::ERROR);
+        assert_eq!(told(h.close().unwrap_err()), expect(hidhide::NOT_RESTORED, &format!("{failing}: exit 0x1")));
+        // Closing HidHide's window would not help when Windows blocks it.
+        cli.lock().unwrap().how = How::Os(4551);
+        assert_eq!(told(h.close().unwrap_err()), expect(hidhide::BLOCKED, &format!("{failing}: os error 4551")));
     }
     let dir = temp("journalgone");
     let cli = Arc::new(Mutex::new(Cli::default()));
     let mut h = hiding(&cli, &dir).unwrap();
     h.start().unwrap();
     std::fs::remove_file(dir.join("hidhide-session.json")).unwrap();
-    assert_eq!(h.close().unwrap_err(), hidhide::ERROR);
+    assert_eq!(told(h.close().unwrap_err()), expect(hidhide::NOT_RESTORED, "recovery file: os error 2"));
     let dir = temp("nodir").join("absent");
     let mut h = Hiding::new(Some("x".into()), runner(&cli), &dir, &[]).unwrap();
     cli.lock().unwrap().hidden.clear();
     cli.lock().unwrap().cloak = "--cloak-off".into();
-    assert_eq!(h.start().unwrap_err(), hidhide::ERROR);
+    assert_eq!(told(h.start().unwrap_err()), expect(hidhide::NOT_SAVED, "recovery file: os error 3"));
+    cli.lock().unwrap().log.clear();
+    h.close().unwrap(); // nothing was changed, so nothing is restored
+    assert!(cli.lock().unwrap().log.is_empty());
 }
 
 #[test]
@@ -290,11 +368,11 @@ fn interrupted_session_journal_is_recovered_or_rejected() {
     assert_eq!((c.hidden.len(), c.cloak.as_str(), c.apps.len()), (0, "--cloak-off", 0));
     for bad in [r#"{"devices":[],"apps":[],"active":"--other"}"#, r#"{"devices":[""],"apps":[],"active":"--cloak-on"}"#, "nope"] {
         std::fs::write(dir.join("hidhide-session.json"), bad).unwrap();
-        assert!(hiding(&cli, &dir).err().unwrap().contains("recovery data is invalid"));
+        assert!(hiding(&cli, &dir).err().unwrap().message.contains("recovery data is invalid"));
     }
     std::fs::write(dir.join("hidhide-session.json"), serde_json::to_string(&journal).unwrap()).unwrap();
     cli.lock().unwrap().fail = Some("--dev-unhide".into());
-    assert_eq!(hiding(&cli, &dir).err().unwrap(), hidhide::ERROR);
+    assert_eq!(told(hiding(&cli, &dir).err().unwrap()), expect(hidhide::NOT_RESTORED, "restoring the last session: --dev-unhide: exit 0x1"));
 }
 
 #[test]
@@ -302,7 +380,7 @@ fn a_reconnected_tca_on_a_new_port_is_hidden_and_journaled() {
     let dir = temp("rehide");
     let cli = Arc::new(Mutex::new(Cli::default()));
     let mut h = hiding(&cli, &dir).unwrap();
-    assert_eq!(h.rehide().unwrap_err(), hidhide::ERROR); // not started: nothing to add to
+    assert_eq!(h.rehide().unwrap_err(), hidhide::FAILED.into()); // not started: nothing to add to
     h.start().unwrap();
     // The quadrant comes back as a new device instance (another USB port).
     const MOVED: &str = r"HID\VID_044F&PID_0407\8&NEW";
@@ -314,7 +392,7 @@ fn a_reconnected_tca_on_a_new_port_is_hidden_and_journaled() {
     h.rehide().unwrap(); // nothing new the second time
     h.close().unwrap();
     assert!(cli.lock().unwrap().hidden.is_empty());
-    // Failures surface the isolation error.
+    // Failures name the command.
     for failing in ["--dev-gaming", "--dev-list", "--dev-hide"] {
         let dir = temp("rehide-fail");
         let cli = Arc::new(Mutex::new(Cli::default()));
@@ -322,7 +400,7 @@ fn a_reconnected_tca_on_a_new_port_is_hidden_and_journaled() {
         h.start().unwrap();
         cli.lock().unwrap().gaming = gaming(&[(STICK, true, true), (MOVED, true, true)]);
         cli.lock().unwrap().fail = Some(failing.into());
-        assert_eq!(h.rehide().unwrap_err(), hidhide::ERROR, "{failing}");
+        assert_eq!(told(h.rehide().unwrap_err()), expect(hidhide::FAILED, &format!("{failing}: exit 0x1")));
         cli.lock().unwrap().fail = None;
         h.close().unwrap();
     }
@@ -331,5 +409,5 @@ fn a_reconnected_tca_on_a_new_port_is_hidden_and_journaled() {
     let mut h = hiding(&cli, &dir).unwrap();
     h.start().unwrap();
     std::fs::create_dir_all(dir.join("hidhide-session.tmp")).unwrap(); // the journal cannot be written
-    assert_eq!(h.rehide().unwrap_err(), hidhide::ERROR);
+    assert_eq!(h.rehide().unwrap_err().message, hidhide::NOT_SAVED);
 }
