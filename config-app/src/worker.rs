@@ -114,7 +114,7 @@ struct LabelsReply {
 }
 
 fn understood<T: DeserializeOwned>(body: Result<String, ApiError>) -> Result<T, ApiError> {
-    serde_json::from_str(&body?).map_err(|_| ApiError::Rejected("The daemon sent a reply this app does not understand.".into()))
+    serde_json::from_str(&body?).map_err(|_| ApiError::Rejected("This window couldn\u{2019}t read the bridge\u{2019}s reply. Use neo-daemon.exe and neo-config.exe from the same release.".into()))
 }
 
 fn get<T: DeserializeOwned>(api: &mut dyn Api, path: &str) -> Result<T, ApiError> {
@@ -131,7 +131,7 @@ fn soft<T>(result: Result<T, ApiError>) -> Result<Result<T, String>, Fatal> {
         Ok(value) => Ok(Ok(value)),
         Err(ApiError::Forbidden) => Err(Fatal::Forbidden),
         Err(ApiError::Rejected(message)) => Ok(Err(message)),
-        Err(ApiError::Unreachable) => Ok(Err("The bridge is not answering.".into())),
+        Err(ApiError::Unreachable) => Ok(Err("The bridge isn\u{2019}t answering.".into())),
     }
 }
 
@@ -162,18 +162,18 @@ fn handle(api: &mut dyn Api, request: Request) -> Result<Reply, Fatal> {
         Request::EndPreview => soft(understood::<IgnoredAny>(api.call("DELETE", "/api/preview", None)))?.map_or_else(Reply::PreviewEndFailed, |_| Reply::PreviewEnded),
         Request::Activate(name) => match soft(understood::<ProfileAction>(api.call("POST", &format!("/api/profiles/{}/activate", encode(&name)), None)))? {
             Ok(done) => {
-                let applied = if done.running { " Applied to the running emulation." } else { "" };
+                let applied = if done.running { " The running emulation uses it now." } else { "" };
                 Reply::Adopted { config: Box::new(done.config), profiles: Some(Profiles { profiles: done.profiles, active: done.active }), text: format!("Switched to {name}.{applied}") }
             }
-            Err(error) => Reply::ProfileFailed(format!("Not switched: {error}")),
+            Err(error) => Reply::ProfileFailed(format!("The profile wasn\u{2019}t switched. {error}")),
         },
         Request::SaveAs(name) => match soft(put::<ProfileAction>(api, &format!("/api/profiles/{}", encode(&name)), &serde_json::json!({})))? {
             Ok(done) => Reply::Listed { profiles: Profiles { profiles: done.profiles, active: done.active }, text: format!("Saved as {name}.") },
-            Err(error) => Reply::ProfileFailed(format!("Not saved: {error}")),
+            Err(error) => Reply::ProfileFailed(format!("The profile wasn\u{2019}t saved. {error}")),
         },
         Request::DeleteProfile(name) => match soft(understood::<ProfileAction>(api.call("DELETE", &format!("/api/profiles/{}", encode(&name)), None)))? {
-            Ok(done) => Reply::Listed { profiles: Profiles { profiles: done.profiles, active: done.active }, text: format!("Deleted {name}. The current settings are kept.") },
-            Err(error) => Reply::ProfileFailed(format!("Not deleted: {error}")),
+            Ok(done) => Reply::Listed { profiles: Profiles { profiles: done.profiles, active: done.active }, text: format!("Deleted {name}. Your current settings stay as they are.") },
+            Err(error) => Reply::ProfileFailed(format!("The profile wasn\u{2019}t deleted. {error}")),
         },
         Request::Import { profile, name } => {
             let imported = match soft(put::<Saved>(api, "/api/config", &profile))? {
@@ -184,9 +184,9 @@ fn handle(api: &mut dyn Api, request: Request) -> Result<Reply, Fatal> {
                 Ok((saved, reply)) => Reply::Adopted {
                     config: Box::new(reply.config),
                     profiles: None,
-                    text: format!("Imported {name}.{} Save it under a name to keep it as a profile.", if saved.running { " Applied to the running emulation." } else { "" }),
+                    text: format!("Imported {name}.{} Save it under a name to keep it as a profile.", if saved.running { " The running emulation uses it now." } else { "" }),
                 },
-                Err(error) => Reply::ProfileFailed(format!("Not imported: {error}")),
+                Err(error) => Reply::ProfileFailed(format!("The profile wasn\u{2019}t imported. {error}")),
             }
         }
     })

@@ -53,9 +53,9 @@ fn the_shell_loads_and_the_rail_switches_pages() {
     let fake = FakeApi::idle();
     let (mut harness, _) = open(&fake, WIDE, SLOW);
     settle(&mut harness, |app| app.state.saved.is_some());
-    assert!(harness.query_by_label("Daemon: Idle").is_some());
-    assert!(harness.query_by_label("Profile: Unsaved profile").is_some());
-    assert!(harness.query_by_label("TCA: not open").is_some() && harness.query_by_label("Idle").is_some());
+    assert!(harness.query_by_label("Bridge: Idle").is_some());
+    assert!(harness.query_by_label("Profile: Unnamed profile").is_some());
+    assert!(harness.query_by_label("TCA: not in use").is_some() && harness.query_by_label("Idle").is_some());
     for page in Page::ALL.iter().rev() {
         harness.get_by_label(page.title()).click();
         harness.run_ok();
@@ -77,8 +77,8 @@ fn a_narrow_window_has_an_icon_rail_and_fewer_pills() {
     let fake = FakeApi::idle();
     let (mut harness, _) = open(&fake, NARROW, SLOW);
     settle(&mut harness, |app| app.state.saved.is_some());
-    assert!(harness.query_by_label("TCA: not open").is_none() && harness.query_by_label("HidHide: off").is_none());
-    assert!(harness.query_by_label("Virtual NEO: absent").is_some());
+    assert!(harness.query_by_label("TCA: not in use").is_none() && harness.query_by_label("HidHide: off").is_none());
+    assert!(harness.query_by_label("Virtual NEO: off").is_some());
     harness.get_by_label("Live").click();
     harness.run_ok();
     assert_eq!(harness.state().state.page, Page::Live);
@@ -93,7 +93,7 @@ fn live_state_shows_in_the_pills_and_the_rail() {
     fake.reply("/api/live", Ok(live_reply(json!({"status": "Emulating", "paused": true, "preview": true, "links": session, "monitor": common::monitor()}))));
     let (mut harness, _) = open(&fake, WIDE, Duration::from_millis(5));
     settle(&mut harness, |app| app.state.live() && app.state.saved.is_some());
-    for label in ["Daemon: Emulating", "Input paused", "Previewing unsaved", "TCA: sidestick + quadrant open", "HidHide: TCA hidden", "Virtual NEO present", "Live input"] {
+    for label in ["Bridge: Emulating", "Input paused", "Previewing unsaved", "TCA: connected", "HidHide: TCA hidden", "Virtual NEO: on", "Live input"] {
         assert!(harness.query_by_label(label).is_some(), "{label}");
     }
     harness.snapshot("shell-live-1600x900");
@@ -116,7 +116,7 @@ fn starting_validation_and_errors_tint_the_pills() {
     assert!(harness.query_by_label("Source: validation stream").is_some() && harness.query_by_label("HidHide: not needed").is_some());
     fake.reply("/api/live", Ok(live_reply(json!({"status": "Error: The TCA was unplugged."}))));
     settle(&mut harness, |app| app.state.status.starts_with("Error"));
-    assert!(harness.query_by_label("Daemon: Error: The TCA was unplugged.").is_some());
+    assert!(harness.query_by_label("Bridge: Error: The TCA was unplugged.").is_some());
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn a_failed_load_shows_in_the_save_bar() {
     fake.reply("/api/profiles", Err(ApiError::Rejected("The profiles folder could not be read.".into())));
     let (mut harness, _) = open(&fake, NARROW, SLOW);
     settle(&mut harness, |app| app.state.note.is_some());
-    assert!(harness.query_by_label("Saved profiles could not be listed: The profiles folder could not be read.").is_some());
+    assert!(harness.query_by_label("The bridge couldn\u{2019}t list your saved profiles. The profiles folder could not be read.").is_some());
 }
 
 /// The shell with a saved profile active, at one of the design's sizes.

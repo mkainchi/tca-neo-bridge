@@ -92,15 +92,15 @@ fn recording_saves_the_profile_and_logs_the_correction() {
     assert!(map.busy);
     assert_eq!(map.record(&saved), None);
     map.recorded(Ok(labels), true);
-    assert_eq!(map.note.as_deref(), Some("Recorded Sidestick button 1: NEO 2 (Missile). Applied to the running emulation."));
+    assert_eq!(map.note.as_deref(), Some("Recorded Sidestick button 1: NEO 2 (Missile). The running emulation uses it now."));
     assert_eq!((map.busy, map.labels.len()), (false, 2));
     map.pick(Neo::Button(3));
     map.record(&saved);
     map.recorded(Err("Disk full.".into()), false);
-    assert_eq!(map.note.as_deref(), Some("Mapping saved, but the correction log was not updated: Disk full.."));
+    assert_eq!(map.note.as_deref(), Some("Your mapping is saved, but it isn\u{2019}t in the correction log. Disk full."));
     map.record(&saved);
     map.not_saved("Invalid profile.");
-    assert_eq!((map.busy, map.note.as_deref()), (false, Some("Not saved: Invalid profile.")));
+    assert_eq!((map.busy, map.note.as_deref()), (false, Some("Your change wasn\u{2019}t saved. Invalid profile.")));
     // Long mappings are cut to the log's 200 characters.
     for n in 1..=15 {
         map.pick(Neo::Button(n));
@@ -120,11 +120,11 @@ fn the_hat_mode_saves_at_once() {
     assert_eq!(config.hat, HatMode::Mapped);
     assert_eq!(map.set_hat(&saved, HatMode::Mapped), None);
     map.hat_set(HatMode::Mapped, false);
-    assert_eq!(map.note.as_deref(), Some("The hat now sends its mapped controls; the camera mini-stick gets no input."));
+    assert_eq!(map.note.as_deref(), Some("The hat now sends its mapped controls, so the camera gets no input."));
     map.select(&config, "hat-up");
     map.hat_set(HatMode::Camera, true);
     assert_eq!(map.selected, None);
-    assert_eq!(map.note.as_deref(), Some("The hat drives the camera again; hat mappings are kept but inactive. Applied to the running emulation."));
+    assert_eq!(map.note.as_deref(), Some("The hat drives the camera again. Its mappings are kept but inactive. The running emulation uses it now."));
     map.select(&saved, "s2");
     map.hat_set(HatMode::Camera, false);
     assert_eq!(map.selected.as_deref(), Some("s2"));
@@ -137,9 +137,9 @@ fn the_log_removes_entries_but_keeps_mappings() {
     let Request::Forget(labels) = map.forget(1) else { panic!("not a removal") };
     assert_eq!(labels.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(), ["A", "C"]);
     map.forgot(Ok(labels));
-    assert_eq!((map.labels.len(), map.note.as_deref()), (2, Some("Removed from the correction log. The mapping itself is unchanged.")));
+    assert_eq!((map.labels.len(), map.note.as_deref()), (2, Some("Removed from the correction log. The mapping itself hasn\u{2019}t changed.")));
     map.forgot(Err("Locked.".into()));
-    assert_eq!((map.labels.len(), map.note.as_deref()), (2, Some("Not removed: Locked.")));
+    assert_eq!((map.labels.len(), map.note.as_deref()), (2, Some("The entry wasn\u{2019}t removed. Locked.")));
 }
 
 #[test]
@@ -175,8 +175,8 @@ fn the_window_state_applies_mapping_replies() {
     let mut state = State::default();
     let config = serde_json::from_str(&config_reply(json!({"links": {"source": "tca", "hidden": true, "tca": true, "virtual_neo": true}}))).unwrap();
     state.apply(Reply::Loaded(Box::new(Loaded { config, profiles: Err("Locked.".into()), labels: Err("Unreadable.".into()) })), 0.0);
-    assert_eq!(state.note.as_deref(), Some("Saved profiles could not be listed: Locked."));
-    assert_eq!(state.map.note.as_deref(), Some("Earlier corrections could not be loaded: Unreadable."));
+    assert_eq!(state.note.as_deref(), Some("The bridge couldn\u{2019}t list your saved profiles. Locked."));
+    assert_eq!(state.map.note.as_deref(), Some("The correction log didn\u{2019}t load. Unreadable."));
     assert!(state.map.emulating && state.profiles.profiles.is_empty());
     let mut next = defaults();
     next.buttons.insert("q20".into(), vec![3]);
@@ -186,7 +186,7 @@ fn the_window_state_applies_mapping_replies() {
     state.apply(Reply::HatSet { config: Box::new(next.clone()), running: false }, 0.0);
     assert_eq!(state.saved.as_ref().map(|c| c.hat), Some(HatMode::Mapped));
     state.apply(Reply::NotSaved("No.".into()), 0.0);
-    assert_eq!(state.map.note.as_deref(), Some("Not saved: No."));
+    assert_eq!(state.map.note.as_deref(), Some("Your change wasn\u{2019}t saved. No."));
     state.apply(Reply::Forgot(Ok(vec![])), 0.0);
     assert!(state.map.labels.is_empty());
     // Live presses select only on the Mapping page.

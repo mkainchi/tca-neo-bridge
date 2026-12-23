@@ -64,7 +64,7 @@ fn split_levers_show_when_the_rule_holds() {
     assert_eq!(lever_state(&rule, None), ("Not split".into(), Tone::Plain));
     rule.enabled = false;
     assert_eq!(lever_text([0.8, 0.1], &rule), "Left lever 80% \u{b7} Right lever 10%");
-    assert_eq!(lever_state(&rule, Some([0.8, 0.1])), ("Rule off".into(), Tone::Plain));
+    assert_eq!(lever_state(&rule, Some([0.8, 0.1])), ("Off".into(), Tone::Plain));
 }
 
 #[test]
@@ -79,7 +79,7 @@ fn presses_read_as_taps_long_presses_and_double_taps() {
     assert_eq!(gestures(&slow, &timing, 700.0), [(Gesture::Tap, 100.0, 180.0), (Gesture::Tap, 650.0, 730.0)]);
     // A press held past the long-press time reads as long while still held.
     assert_eq!(gestures(&[press(0.0, None)], &timing, 800.0), [(Gesture::Long, 500.0, 800.0)]);
-    assert_eq!(press_text(None, &[], &timing, 0.0), "Press a TCA control: the last 3 seconds are drawn against the long-press and double-tap times.");
+    assert_eq!(press_text(None, &[], &timing, 0.0), "Press a TCA control to compare your last 3 seconds of presses with the long-press and double-tap times.");
     assert_eq!(press_text(Some("s5"), &[press(0.0, None)], &timing, 120.0), "S5 \u{b7} holding 120 ms\u{2026}");
     assert_eq!(press_text(Some("s5"), &[press(0.0, None)], &timing, 900.0), "S5 \u{b7} long press: held 900 ms (long press from 500 ms)");
     assert_eq!(press_text(Some("s5"), &presses[..2], &timing, 400.0), "S5 \u{b7} double tap: second tap within 250 ms");

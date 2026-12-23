@@ -395,21 +395,21 @@ fn known(key: &str) -> Result<(), String> {
 
 pub fn validate(config: &Config) -> Result<(), String> {
     if config.version != VERSION {
-        return Err("Unsupported profile version.".into());
+        return Err("The bridge doesn’t support this profile’s version.".into());
     }
     validate_axis("Roll", &config.axes.roll)?;
     validate_axis("Pitch", &config.axes.pitch)?;
     validate_axis("Yaw", &config.axes.yaw)?;
     if !(0.0..=1.0).contains(&config.camera_strength) {
-        return Err("Camera strength must be between 0 and 1.".into());
+        return Err("Camera strength must be between 0 and 100%.".into());
     }
     let split = &config.split_high_g;
     if !(0.0..=1.0).contains(&split.back) || !(0.0..=1.0).contains(&split.forward) || split.back >= split.forward {
-        return Err("Split High-G thresholds need 0 ≤ other lever < forward lever ≤ 100%.".into());
+        return Err("The split-lever High-G thresholds must be between 0 and 100%, with the other lever’s below the forward lever’s.".into());
     }
     let t = &config.throttle;
     if !within(t.band, 0.0, 0.2) || t.idle < 0.0 || t.idle >= t.cruise - t.band || t.cruise + t.band >= t.boost || t.boost > 1.0 {
-        return Err("Throttle detents need 0 ≤ idle < cruise − band, cruise + band < boost ≤ 100%, and a band up to 20%.".into());
+        return Err("Throttle detents must be between 0 and 100%, with idle below the cruise band and boost above it. The band can be up to 20%.".into());
     }
     config.precision.source.iter().try_for_each(|key| known(key))?;
     if !within(config.precision.scale, 0.1, 1.0) {
@@ -417,7 +417,7 @@ pub fn validate(config: &Config) -> Result<(), String> {
     }
     for combo in [&config.combos.pause, &config.combos.next_profile] {
         if combo.len() > 4 {
-            return Err("A combo has at most 4 controls.".into());
+            return Err("A combo can have at most 4 controls.".into());
         }
         combo.iter().try_for_each(|key| known(key))?;
     }
@@ -427,10 +427,10 @@ pub fn validate(config: &Config) -> Result<(), String> {
         return Err("Pulse length must be between 20 and 1000 ms.".into());
     }
     if !(200..=2000).contains(&timing.long_ms) || !(100..=1000).contains(&timing.double_ms) {
-        return Err("A long press needs 200 to 2000 ms and a double tap window 100 to 1000 ms.".into());
+        return Err("Long press must be between 200 and 2000 ms, and the double-tap window between 100 and 1000 ms.".into());
     }
     if !(30..=1000).contains(&timing.repeat_ms) || timing.repeat_ms <= timing.pulse_ms {
-        return Err("Repeat interval must be 30 to 1000 ms and longer than the pulse.".into());
+        return Err("Repeat interval must be between 30 and 1000 ms, and longer than the pulse length.".into());
     }
     let buttons = config.buttons.iter().chain(&config.shifted.buttons);
     let gestures = config.long_press.iter().chain(&config.double_tap).map(|(key, target)| (key, &target.buttons));
@@ -444,7 +444,7 @@ pub fn validate(config: &Config) -> Result<(), String> {
     config.shift.iter().try_for_each(|key| known(key))?;
     let head = &config.head_tracking;
     if head.port < 1024 || !within(head.yaw_range, 5.0, 180.0) || !within(head.pitch_range, 5.0, 90.0) || !(100..=5000).contains(&head.timeout_ms) {
-        return Err("Head tracking needs a port from 1024, look ranges of 5 to 180° (yaw) and 5 to 90° (pitch), and a 100 to 5000 ms timeout.".into());
+        return Err("Head tracking needs a port of 1024 or higher, a full look of 5 to 180° left and right and 5 to 90° up and down, and a timeout of 100 to 5000 ms.".into());
     }
     validate_axis("Head tracking", &head.tuning)?;
     if config.camera.ramp_ms > 2000 {
@@ -452,7 +452,7 @@ pub fn validate(config: &Config) -> Result<(), String> {
     }
     let levers = [config.split_high_g.enabled, config.camera.lever, config.yaw_source == YawSource::LeverDifferential];
     if levers.iter().filter(|&&used| used).count() > 1 {
-        return Err("Split-lever High-G, the camera lever and lever yaw each need the quadrant levers: turn on only one.".into());
+        return Err("Split-lever High-G, the camera lever and lever yaw share the quadrant levers. Turn on only one of them.".into());
     }
     Ok(())
 }
@@ -471,8 +471,8 @@ fn migrate(mut value: serde_json::Value) -> serde_json::Value {
 }
 
 pub fn parse(text: &str) -> Result<Config, String> {
-    let value: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("Invalid profile: {e}."))?;
-    let config: Config = serde_json::from_value(migrate(value)).map_err(|e| format!("Invalid profile: {e}."))?;
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("This isn’t a valid profile: {e}."))?;
+    let config: Config = serde_json::from_value(migrate(value)).map_err(|e| format!("This isn’t a valid profile: {e}."))?;
     validate(&config)?;
     Ok(config)
 }

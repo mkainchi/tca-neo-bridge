@@ -18,9 +18,9 @@ fn pills_follow_the_status_and_the_session() {
         [Tone::Ok, Tone::Busy, Tone::Busy, Tone::Fault, Tone::Fault, Tone::Fault, Tone::Off, Tone::Off]
     );
     let idle = pills("Idle", None);
-    assert_eq!((idle.tca, idle.hidhide, idle.neo), ((Tone::Off, "TCA: not open"), (Tone::Off, "HidHide: off"), (Tone::Off, "Virtual NEO: absent")));
+    assert_eq!((idle.tca, idle.hidhide, idle.neo), ((Tone::Off, "TCA: not in use"), (Tone::Off, "HidHide: off"), (Tone::Off, "Virtual NEO: off")));
     let full = pills("Emulating", Some(&links("tca", true, true, true)));
-    assert_eq!((full.tca, full.hidhide, full.neo), ((Tone::Ok, "TCA: sidestick + quadrant open"), (Tone::Ok, "HidHide: TCA hidden"), (Tone::Ok, "Virtual NEO present")));
+    assert_eq!((full.tca, full.hidhide, full.neo), ((Tone::Ok, "TCA: connected"), (Tone::Ok, "HidHide: TCA hidden"), (Tone::Ok, "Virtual NEO: on")));
     let reconnecting = pills("Emulating", Some(&links("tca", false, false, false)));
     assert_eq!((reconnecting.tca, reconnecting.hidhide), ((Tone::Busy, "TCA: reconnecting\u{2026}"), (Tone::Off, "HidHide: off")));
     let validation = pills("Emulating", Some(&links("validation", false, false, true)));
@@ -36,7 +36,7 @@ fn pages_have_titles_and_help_in_rail_order() {
 #[test]
 fn replies_update_the_model() {
     let mut state = State::default();
-    assert_eq!((state.page, state.status.as_str(), state.profile_name(), state.live()), (Page::Mapping, "Loading\u{2026}", "Unsaved profile", false));
+    assert_eq!((state.page, state.status.as_str(), state.profile_name(), state.live()), (Page::Mapping, "Loading\u{2026}", "Unnamed profile", false));
     state.apply(Reply::Failed("Busy.".into()), 0.0);
     assert_eq!(state.note.as_deref(), Some("Busy."));
     let config = serde_json::from_str(&config_reply(json!({"status": "Emulating", "preview": neo_daemon::config::defaults(), "warnings": ["Steam is running."]}))).unwrap();
@@ -83,7 +83,7 @@ fn the_settings_draft_follows_the_daemon() {
     for reply in [Reply::SaveFailed("No.".into()), Reply::PreviewFailed("No.".into()), Reply::PreviewEndFailed("No.".into()), Reply::PreviewEnded] {
         state.apply(reply, 0.0);
     }
-    assert_eq!(state.settings.message.as_ref().map(|(text, _)| text.as_str()), Some("Preview not ended: No."));
+    assert_eq!(state.settings.message.as_ref().map(|(text, _)| text.as_str()), Some("The preview didn\u{2019}t stop. No."));
     // Recorded mappings and the hat mode reach the draft too.
     let mut recorded = saved.clone();
     recorded.buttons.insert("q20".into(), vec![3]);
@@ -134,11 +134,11 @@ fn profile_actions_wait_for_unsaved_settings_and_valid_names() {
     assert_eq!(state.activate("Cruise"), [Request::Activate("Cruise".into())]);
     assert!(matches!(state.import("{\"version\": 1}", "a.json").as_slice(), [Request::Import { name, .. }] if name == "a.json"));
     assert!(state.import("{", "b.json").is_empty());
-    assert!(state.menu.note.as_ref().unwrap().0.starts_with("Not imported: Invalid profile: EOF"));
+    assert!(state.menu.note.as_ref().unwrap().0.starts_with("The profile wasn\u{2019}t imported. This isn\u{2019}t a valid profile: EOF"));
     // Unsaved edits block switching, saving under a name and importing.
     state.settings.dirty = true;
     assert!(state.activate("Cruise").is_empty() && state.save_as().is_empty() && state.import("{}", "a.json").is_empty());
-    assert_eq!(state.menu.note, Some(("Save or discard unsaved settings first.".into(), true)));
+    assert_eq!(state.menu.note, Some(("Save or discard your unsaved settings first.".into(), true)));
     // Delete asks first; a second click deletes.
     state.profiles = listed;
     assert!(state.delete().is_empty() && state.menu.confirm_delete);
@@ -162,6 +162,6 @@ fn export_writes_the_saved_settings() {
     state.export(&dir);
     assert!(state.menu.note.as_ref().unwrap().1);
     state.export(std::path::Path::new(""));
-    assert_eq!(state.menu.note, Some(("Not exported:  could not be written.".into(), true)));
+    assert_eq!(state.menu.note, Some(("The bridge couldn\u{2019}t write . Export it to another folder.".into(), true)));
     std::fs::remove_dir_all(dir).unwrap();
 }

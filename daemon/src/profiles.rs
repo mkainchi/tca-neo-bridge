@@ -23,7 +23,7 @@ pub fn list(dir: &Path) -> Vec<String> {
 /// Store a profile under a name (validated, atomically), replacing one of the same name.
 pub fn save(dir: &Path, name: &str, profile: &Config) -> Result<(), String> {
     let name = checked(name)?;
-    std::fs::create_dir_all(dir).map_err(|_| "The profiles folder could not be created.".to_string())?;
+    std::fs::create_dir_all(dir).map_err(|_| "The bridge couldn’t create the profiles folder. Check that your disk isn’t full, then try again.".to_string())?;
     config::save(&file(dir, name), profile)
 }
 
@@ -53,5 +53,5 @@ pub fn active(dir: &Path) -> Option<String> {
 pub fn set_active(dir: &Path, name: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(dir)
         .and_then(|()| std::fs::write(dir.join("active.txt"), name.unwrap_or("")))
-        .map_err(|_| "The active profile could not be recorded.".to_string())
+        .map_err(|_| "The bridge couldn’t record which profile is active. Check that your disk isn’t full, then try again.".to_string())
 }

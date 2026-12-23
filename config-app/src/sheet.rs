@@ -88,13 +88,13 @@ pub fn body(config: &Config, profile: Option<&str>, date: &str) -> String {
     .flatten()
     .collect();
     let shift_head = config.shift.as_ref().map_or(String::new(), |key| format!("<th>Shift (hold {})</th>", escape(&short(key))));
-    let helpers = if helpers.is_empty() { "<p>None set.</p>".to_string() } else { table(&helpers) };
+    let helpers = if helpers.is_empty() { "<p>You haven\u{2019}t set any helpers.</p>".to_string() } else { table(&helpers) };
     format!(
         "<div class=\"sheet-head\"><div><h1>TCA \u{2192} ACE COMBAT 8</h1><p>Profile: {}</p></div><p class=\"meta\">TCA-NEO bridge<br>Printed {}</p></div>\
          <h2>Buttons</h2><table><thead><tr><th>TCA control</th><th>Press</th><th>Long press</th><th>Double tap</th>{shift_head}</tr></thead><tbody>{rows}</tbody></table>\
          <div class=\"cols\"><div><h2>Axes</h2>{}</div><div><h2>Helpers</h2>{helpers}</div></div>\
-         <p class=\"foot\">Long press: {} ms \u{b7} double tap: {} ms \u{b7} repeat every {} ms. Generated from the saved profile; reprint after changes.</p>",
-        escape(profile.unwrap_or("Unsaved profile")),
+         <p class=\"foot\">Long press: {} ms \u{b7} double tap: {} ms \u{b7} repeat every {} ms. This sheet shows your saved profile. Print it again after you change it.</p>",
+        escape(profile.unwrap_or("Unnamed profile")),
         escape(date),
         table(&axes),
         config.timing.long_ms,

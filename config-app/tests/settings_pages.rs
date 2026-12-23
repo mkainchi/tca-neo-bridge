@@ -163,13 +163,13 @@ fn flight_axes_edit_the_draft_and_the_save_bar_saves_it() {
     assert!(harness.state().state.previewing() && fake.count("/api/preview") == 1);
     click(&mut harness, "Discard");
     settle(&mut harness, |_| fake.count("/api/preview") == 2);
-    assert_eq!((draft(&harness), message(&harness)), (neo_daemon::config::defaults(), "Changes discarded.".to_string()));
+    assert_eq!((draft(&harness), message(&harness)), (neo_daemon::config::defaults(), "Your changes are discarded.".to_string()));
     click(&mut harness, "Reset to defaults");
     fill(&mut harness, "Curve", "15");
     click(&mut harness, "Save settings");
     settle(&mut harness, |app| !app.state.settings.saving);
     // The tuned axis is still pitch.
-    assert_eq!((harness.state().state.saved.as_ref().unwrap().axes.pitch.curve, message(&harness)), (0.15, "Saved.".to_string()));
+    assert_eq!((harness.state().state.saved.as_ref().unwrap().axes.pitch.curve, message(&harness)), (0.15, "Your settings are saved.".to_string()));
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn throttle_detents_levers_and_split_high_g() {
     click(&mut harness, "Detent throttle");
     fill(&mut harness, "Boost from", "40");
     click(&mut harness, "Save settings");
-    assert!(harness.query_by_label("Needs idle < cruise \u{2212} band and cruise + band < boost.").is_some());
+    assert!(harness.query_by_label("Keep idle below the cruise band and boost above it.").is_some());
     // While emulating, the live lever drives the page and the detents can be captured.
     emulating(&fake);
     let mut harness = open(&fake, WIDE, Duration::from_millis(5));
@@ -238,7 +238,7 @@ fn camera_and_head_tracking() {
     fill(&mut harness, "Strength", "50");
     fill(&mut harness, "Ramp", "300");
     assert_eq!((draft(&harness).camera_strength, draft(&harness).camera.ramp_ms), (0.5, 300));
-    harness.get_by_role_and_label(Role::CheckBox, "Full strength after a long press: hold the hat to look all the way round").click();
+    harness.get_by_role_and_label(Role::CheckBox, "Use full strength after a long press, to look all the way round").click();
     harness.run_ok();
     click(&mut harness, "Camera from the hat and the spare lever");
     assert!(draft(&harness).camera.lever && !draft(&harness).split_high_g.enabled);
@@ -246,7 +246,7 @@ fn camera_and_head_tracking() {
     click(&mut harness, "Right lever");
     click(&mut harness, "Camera & head");
     click(&mut harness, "Camera from the hat");
-    harness.get_by_role_and_label(Role::CheckBox, "Look around with your head: OpenTrack moves the NEO camera").click();
+    harness.get_by_role_and_label(Role::CheckBox, "Look around with your head through OpenTrack").click();
     harness.run_ok();
     for label in ["Invert L / R", "Invert U / D"] {
         harness.get_by_role_and_label(Role::CheckBox, label).click();
@@ -280,7 +280,7 @@ fn helpers_pick_controls_by_pressing_them() {
     click(&mut harness, "Cancel (precision)");
     click(&mut harness, "Record combo\u{2026} (pause)");
     click(&mut harness, "Done (pause)");
-    assert_eq!(message(&harness), "Unsaved: pause combo off.");
+    assert_eq!(message(&harness), "The pause combo is off. Save settings to keep this change.");
     harness.get_by_role_and_label(Role::CheckBox, "Hold the throttle at centre until the active lever or slider reaches it").click();
     harness.run_ok();
     assert!(!draft(&harness).safe_start);
@@ -331,7 +331,7 @@ fn leaving_the_settings_or_closing_the_window_ends_a_preview() {
     settle(&mut harness, |app| !app.state.settings.sending);
     click(&mut harness, "Mapping");
     settle(&mut harness, |_| fake.count("/api/preview") == 2);
-    assert_eq!(message(&harness), "Unsaved changes \u{b7} preview ended when you left the settings.");
+    assert_eq!(message(&harness), "Unsaved changes. The preview ended when you left the settings.");
     click(&mut harness, "Throttle");
     harness.get_by_role_and_label(Role::CheckBox, "Try in game").click();
     settle(&mut harness, |app| !app.state.settings.sending);

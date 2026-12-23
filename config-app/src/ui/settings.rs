@@ -339,7 +339,7 @@ fn axes(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, defaults: &C
         }
         ui.label(help(match config.yaw_source {
             YawSource::Twist => "The sidestick twist steers the rudder, through the yaw curve.",
-            YawSource::Off => "No yaw input: useful if the twist is too easy to knock in combat.",
+            YawSource::Off => "The game gets no yaw input. Choose this if you knock the twist in combat.",
             YawSource::LeverDifferential => "Pushing one quadrant lever ahead of the other yaws towards the back lever, through the yaw curve. The throttle follows the average of both levers.",
         }));
         divider(ui);
@@ -413,7 +413,7 @@ fn throttle(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests
     panel(ui, cols[0], |ui| {
         tone_head(ui, &format!("{side} lever \u{b7} {} \u{2192} NEO throttle", if inputs.monitor.is_some() { "live" } else { "test" }), (text.clone(), previews::zone_tone(area)));
         ui.label(help(if detents {
-            "ACE COMBAT throttle: centre cruises, forward boosts, back brakes. The quadrant detents mark where each band starts."
+            "In ACE COMBAT, centre cruises, forward boosts and back brakes. The quadrant detents mark where each band starts."
         } else {
             "Lever travel maps straight to the NEO throttle. Mid-travel is cruise."
         }));
@@ -471,7 +471,7 @@ fn throttle(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests
             error(ui, s, Field::Idle);
             ui.horizontal(|ui| {
                 legend(ui, &[("Brake", tint(theme::WARN, 0.55)), ("Cruise band", tint(theme::OK, 0.45)), ("Boost", tint(theme::ACCENT, 0.35))]);
-                ui.label(help(&if capture { format!("Put the {} lever in a detent, then Capture.", side.to_lowercase()) } else { "Start emulation to capture the lever in its detents.".to_string() }));
+                ui.label(help(&if capture { format!("Put the {} lever in a detent, then choose Capture.", side.to_lowercase()) } else { "Start emulation to capture the lever in its detents.".to_string() }));
             });
         }
         let rest = ui.available_rect_before_wrap();
@@ -484,7 +484,7 @@ fn throttle(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests
                     ui.set_max_width(ui.available_width() - 140.0);
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.label(RichText::new("Throttle lever").size(12.5).color(theme::INK).strong());
-                    ui.label(help("Shares the throttle with the sidestick slider. The last one moved takes over."));
+                    ui.label(help("This lever shares the throttle with the sidestick slider. The last one you move takes over."));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let Some(index) = seg(ui, &[("Left", "Left lever", true), ("Right", "Right lever", true)], usize::from(config.throttle_lever == Lever::Right), None) {
@@ -543,7 +543,7 @@ fn throttle(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests
                 ui.allocate_ui(Vec2::new(width, 110.0), |ui| card(ui, |ui| self::field(ui, s, field, title, None, "%", warn, requests)));
             }
         });
-        ui.label(help("Move both levers: the rails follow them against the thresholds above, even before you save. Either lever can be the forward one; while split, the throttle follows it."));
+        ui.label(help("Move both levers to check them against the thresholds above, even before you save. Either lever can be the forward one. While they\u{2019}re split, the throttle follows it."));
     });
 }
 
@@ -616,7 +616,7 @@ fn camera(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests: 
         let height = (ui.available_height() - below).clamp(70.0, 240.0);
         let (graph, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
         ramp_graph(ui, graph, &config, held);
-        if toggle(ui, config.camera.full_after_hold, "Full strength after a long press: hold the hat to look all the way round", false, ui.available_width()) {
+        if toggle(ui, config.camera.full_after_hold, "Use full strength after a long press, to look all the way round", false, ui.available_width()) {
             let on = !config.camera.full_after_hold;
             requests.extend(s.edit("Unsaved changes.", |config| config.camera.full_after_hold = on));
         }
@@ -630,7 +630,7 @@ fn camera(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests: 
         });
         let spare = if config.throttle_lever == Lever::Right { "left" } else { "right" };
         ui.label(help(&if config.camera.lever {
-            format!("The {spare} quadrant lever (the one that is not the throttle) pans the camera left and right; centre it to look ahead. The hat still works and wins while pressed.")
+            format!("The {spare} quadrant lever, which isn\u{2019}t your throttle, pans the camera left and right. Centre it to look ahead. The hat takes over while pressed.")
         } else {
             "Only the hat moves the camera.".to_string()
         }));
@@ -648,7 +648,7 @@ fn camera(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests: 
         let sample = inputs.monitor.and_then(|monitor| monitor.head);
         let (text, tone) = previews::head_state(tracking, sample, inputs.emulating);
         tone_head(ui, "Head tracking \u{b7} OpenTrack", (text, tone));
-        if toggle(ui, tracking.enabled, "Look around with your head: OpenTrack moves the NEO camera", false, ui.available_width()) {
+        if toggle(ui, tracking.enabled, "Look around with your head through OpenTrack", false, ui.available_width()) {
             let on = !tracking.enabled;
             requests.extend(s.edit("Unsaved changes.", |config| config.head_tracking.enabled = on));
         }
@@ -680,14 +680,14 @@ fn camera(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests: 
             (Field::HeadPort, "UDP port", ""),
             (Field::HeadYaw, "Full look L / R", "\u{b0}"),
             (Field::HeadPitch, "Full look U / D", "\u{b0}"),
-            (Field::HeadTimeout, "Hat back after", "ms"),
+            (Field::HeadTimeout, "Timeout", "ms"),
             (Field::HeadDeadzone, "Deadzone", "%"),
             (Field::HeadCurve, "Curve", "%"),
         ];
         grid(ui, cards, 3, 46.0, |ui, (field, title, unit)| number_card(ui, s, field, (title, unit), if unit.is_empty() || unit == "ms" { 72.0 } else { 56.0 }, requests));
         error(ui, s, Field::HeadPort);
         ui.label(help(&format!(
-            "OpenTrack output: UDP over network, remote IP 127.0.0.1, port {}. The hat wins while pressed. The port and on/off apply when emulation starts.",
+            "In OpenTrack, set the output to UDP over network, remote IP 127.0.0.1, port {}. The hat takes over while pressed. Port and on/off changes apply when emulation starts.",
             s.draft.as_ref().expect("draft").head_tracking.port
         )));
     });
@@ -719,7 +719,7 @@ fn capture_well(ui: &mut Ui, s: &Settings, kind: Kind, emulating: bool) {
     let text = match (emulating, kind) {
         (false, _) => "Start emulation, then press the controls on the TCA.",
         (true, Kind::Precision) => "Press the TCA control to hold for precision aiming.",
-        (true, Kind::Shift) => "Press the TCA control to hold for the shift layer. Its own mapping is not sent while it is the shift control.",
+        (true, Kind::Shift) => "Press the TCA control to hold for the shift layer. Its own mapping isn\u{2019}t sent while it\u{2019}s the shift control.",
         (true, _) => "Press and release the controls for the combo (up to 4), then choose Done.",
     };
     widgets::strip(ui, text, 32.0, (theme::LINE_2, theme::GROUND, theme::MUTED, theme::WARN));
@@ -838,7 +838,7 @@ fn helpers(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests:
     panel(ui, rect(1, 0), |ui| {
         tone_head(ui, "Shift layer", previews::shift_state(&config, monitor));
         single(ui, s, Kind::Shift, inputs, requests);
-        ui.label(help("While held, other controls use their Shift mappings (Mapping \u{203a} Shift). Its own mapping is not sent."));
+        ui.label(help("While you hold it, other controls use their mappings from Mapping \u{203a} Shift. Its own mapping isn\u{2019}t sent."));
     });
     panel(ui, rect(0, 1), |ui| {
         tone_head(ui, "Combos", previews::combo_state(&config, inputs.held));
@@ -851,12 +851,12 @@ fn helpers(ui: &mut Ui, full: Rect, s: &mut Settings, inputs: &Inputs, requests:
             let on = !config.safe_start;
             requests.extend(s.edit("Unsaved changes.", |config| config.safe_start = on));
         }
-        ui.label(help("Shows armed once your throttle has passed centre this session."));
+        ui.label(help("Your throttle is armed once it reaches or crosses centre."));
     });
     let timing = Rect::from_min_max(Pos2::new(full.left(), full.top() + tops[2]), full.max);
     panel(ui, timing, |ui| {
         live_head(ui, "Timing \u{b7} your presses", monitor.is_some());
-        let cards = vec![(Field::LongPress, "Long press"), (Field::DoubleTap, "Double tap window"), (Field::Repeat, "Repeat every"), (Field::Pulse, "Pulse length")];
+        let cards = vec![(Field::LongPress, "Long press"), (Field::DoubleTap, "Double-tap window"), (Field::Repeat, "Repeat every"), (Field::Pulse, "Pulse length")];
         grid(ui, cards, 4, 46.0, |ui, (field, title)| number_card(ui, s, field, (title, "ms"), 64.0, requests));
         error(ui, s, Field::LongPress);
         presses(ui, s, s.draft.as_ref().expect("draft"), inputs.now);

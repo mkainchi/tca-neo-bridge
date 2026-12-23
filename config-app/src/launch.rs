@@ -68,7 +68,7 @@ pub fn tell(api: &SystemApi, text: &str) {
 
 /// Where a crash is recorded, in the bridge's data folder beside `neo-daemon.log`.
 pub const CRASH_LOG: &str = "neo-config.log";
-pub const CRASHED: &str = "The configuration window closed after an internal error. The details are in neo-config.log in %LOCALAPPDATA%\\tca-neo-bridge.";
+pub const CRASHED: &str = "The configuration window closed because of an internal error. Open a bug report and attach neo-config.log from %LOCALAPPDATA%\\tca-neo-bridge.";
 
 /// Record an internal error (what panicked, and where) at the end of `log` and tell the user, since the window has
 /// no console and would otherwise just vanish.

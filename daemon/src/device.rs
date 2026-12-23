@@ -96,17 +96,17 @@ impl SoftwareDevice {
         };
         if hr < 0 {
             return Err(if hr == E_ACCESSDENIED {
-                "Creating the virtual NEO requires administrator rights. Restart neo-daemon as administrator.".into()
+                "The bridge needs administrator rights to create the virtual NEO. Quit the bridge, then run neo-daemon.exe as administrator.".into()
             } else {
-                format!("Windows refused the virtual NEO (0x{:08x}). Use Reinstall driver… in the tray menu.", hr as u32)
+                format!("Windows refused to create the virtual NEO (0x{:08x}). Choose Reinstall driver… in the tray menu, then start emulation again.", hr as u32)
             });
         }
         let device = Self { handle, api };
         let (result, _) = completion.1.wait_timeout_while(completion.0.lock().unwrap(), timeout, |r| r.is_none()).unwrap();
         match *result {
             Some(code) if code >= 0 => Ok(device),
-            Some(_) => Err("The virtual NEO could not start. Use Install driver… in the tray menu, then retry.".into()),
-            None => Err("The virtual NEO did not appear in time. Use Install driver… (or Reinstall driver…) in the tray menu.".into()),
+            Some(_) => Err("The virtual NEO couldn’t start. Choose Install driver… or Reinstall driver… in the tray menu, then start emulation again.".into()),
+            None => Err("The virtual NEO didn’t appear in time. Choose Install driver… or Reinstall driver… in the tray menu, then start emulation again.".into()),
         }
     }
 }
@@ -134,7 +134,7 @@ impl PipeServer {
         let mut descriptor: *mut c_void = std::ptr::null_mut();
         // SAFETY: SDDL is NUL-terminated; descriptor is freed with LocalFree below.
         if unsafe { (api.security)(sddl.as_ptr(), 1, &mut descriptor, std::ptr::null_mut()) } == 0 {
-            return Err("Windows rejected the report pipe security descriptor.".into());
+            return Err("Windows wouldn’t let the bridge set up its connection to the driver. Open a bug report and attach neo-daemon.log.".into());
         }
         let attributes = SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: descriptor, bInheritHandle: 0 };
         let wide_name = ffi::wide(name);
@@ -144,7 +144,7 @@ impl PipeServer {
         // SAFETY: allocated by ConvertStringSecurityDescriptorToSecurityDescriptorW.
         unsafe { (api.local_free)(descriptor) };
         if pipe == ffi::INVALID_HANDLE_VALUE {
-            return Err("The report pipe is already in use. Quit other neo-daemon instances and retry.".into());
+            return Err("Another copy of the bridge is already running. Quit it, then start emulation again.".into());
         }
         let latest = Arc::new(Mutex::new(neutral()));
         let connected = Arc::new(AtomicBool::new(false));

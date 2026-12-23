@@ -68,11 +68,11 @@ fn validation_flags_ranges_and_the_rules_between_fields() {
     assert_eq!(s.error(Field::Curve), None);
     assert_eq!(message(&s), ("Fix the highlighted fields, then save.", Tone::Error));
     let rules = [
-        (&[(Field::Deadzone, "50"), (Field::Saturation, "50")][..], Field::Saturation, "Must be beyond the deadzone."),
-        (&[(Field::Repeat, "80")][..], Field::Repeat, "Repeat every must be longer than the pulse length."),
-        (&[(Field::Idle, "48")][..], Field::Cruise, "Needs idle < cruise \u{2212} band and cruise + band < boost."),
-        (&[(Field::Boost, "52")][..], Field::Cruise, "Needs idle < cruise \u{2212} band and cruise + band < boost."),
-        (&[(Field::SplitBack, "75")][..], Field::SplitBack, "Must be below the forward lever threshold."),
+        (&[(Field::Deadzone, "50"), (Field::Saturation, "50")][..], Field::Saturation, "Enter more than the deadzone."),
+        (&[(Field::Repeat, "80")][..], Field::Repeat, "Enter a time longer than the pulse length."),
+        (&[(Field::Idle, "48")][..], Field::Cruise, "Keep idle below the cruise band and boost above it."),
+        (&[(Field::Boost, "52")][..], Field::Cruise, "Keep idle below the cruise band and boost above it."),
+        (&[(Field::SplitBack, "75")][..], Field::SplitBack, "Enter less than the forward lever threshold."),
     ];
     for (values, field, text) in rules {
         let mut s = loaded();
@@ -100,16 +100,16 @@ fn the_quadrant_levers_have_one_user_at_a_time() {
     assert_eq!(message(&s).0, "Unsaved changes.");
     let draft = |s: &Settings| s.draft.clone().unwrap();
     s.set_yaw_source(YawSource::LeverDifferential);
-    assert_eq!((draft(&s).camera.lever, message(&s).0), (false, "Unsaved changes: the camera lever turned off, since it uses the quadrant levers too."));
+    assert_eq!((draft(&s).camera.lever, message(&s).0), (false, "Unsaved changes. This turned off the camera lever, because they share the quadrant levers."));
     s.set_camera_lever(false);
     s.set_split(true);
-    assert_eq!((draft(&s).yaw_source, message(&s).0), (YawSource::Twist, "Unsaved changes: lever yaw turned off, since it uses the quadrant levers too."));
+    assert_eq!((draft(&s).yaw_source, message(&s).0), (YawSource::Twist, "Unsaved changes. This turned off lever yaw, because they share the quadrant levers."));
     s.set_yaw_source(YawSource::Off);
     let draft = s.draft.as_mut().unwrap();
     draft.split_high_g.enabled = true;
     draft.yaw_source = YawSource::LeverDifferential;
     s.set_camera_lever(true);
-    assert_eq!(message(&s).0, "Unsaved changes: split-lever High-G and lever yaw turned off, since it uses the quadrant levers too.");
+    assert_eq!(message(&s).0, "Unsaved changes. This turned off split-lever High-G and lever yaw, because they share the quadrant levers.");
     let mut empty = Settings::default();
     assert!(empty.exclusive(LeverUser::Split).is_empty());
 }
@@ -119,20 +119,20 @@ fn axes_copy_and_reset_and_everything_resets() {
     let mut s = loaded();
     s.type_number(Field::Curve, "40");
     s.copy_axis();
-    assert_eq!((s.draft.as_ref().unwrap().axes.pitch.curve, message(&s).0), (0.4, "Unsaved: Roll settings copied to pitch."));
+    assert_eq!((s.draft.as_ref().unwrap().axes.pitch.curve, message(&s).0), (0.4, "Roll settings copied to pitch. Save settings to keep this change."));
     s.set_axis(Axis::Yaw);
     s.copy_axis();
-    assert_eq!(message(&s).0, "Unsaved: Yaw settings copied to roll and pitch.");
+    assert_eq!(message(&s).0, "Yaw settings copied to roll and pitch. Save settings to keep this change.");
     assert_eq!(s.draft.as_ref().unwrap().axes.roll.curve, 0.0);
     s.set_axis(Axis::Pitch);
     s.type_number(Field::Curve, "20");
     s.reset_axis(&defaults());
-    assert_eq!((s.fields[&Field::Curve].as_str(), message(&s).0), ("0", "Unsaved: Pitch back to its defaults."));
+    assert_eq!((s.fields[&Field::Curve].as_str(), message(&s).0), ("0", "Pitch is back to its defaults. Save settings to keep this change."));
     let mut changed = defaults();
     changed.buttons.clear();
     s.show(changed);
     s.reset(&defaults());
-    assert_eq!((s.draft.clone(), message(&s).0), (Some(defaults()), "Unsaved: defaults, including every mapping. Save settings to apply."));
+    assert_eq!((s.draft.clone(), message(&s).0), (Some(defaults()), "Every setting and mapping is back to its default. Save settings to keep this change."));
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn detents_are_captured_where_the_lever_is() {
     let mut s = loaded();
     for (field, name) in [(Field::Idle, "Idle"), (Field::Cruise, "CL (cruise)"), (Field::Boost, "Boost")] {
         s.capture_detent(field, 0.123);
-        assert_eq!(message(&s).0, format!("Unsaved: {name} captured at 12%."));
+        assert_eq!(message(&s).0, format!("{name} is set to 12%. Save settings to keep this change."));
         assert_eq!(s.fields[&field], "12");
     }
     assert_eq!(s.draft.as_ref().unwrap().throttle.boost, 0.12);
@@ -155,17 +155,17 @@ fn saving_and_discarding() {
     assert_eq!((s.saving, message(&s)), (true, ("Saving\u{2026}", Tone::Dirty)));
     assert!(s.save().is_empty());
     s.saved(true);
-    assert_eq!((s.saving, s.dirty, message(&s)), (false, false, ("Saved. Applied to the running emulation.", Tone::Saved)));
+    assert_eq!((s.saving, s.dirty, message(&s)), (false, false, ("Your settings are saved. The running emulation uses them now.", Tone::Saved)));
     s.save();
     s.saved(false);
-    assert_eq!(message(&s).0, "Saved.");
+    assert_eq!(message(&s).0, "Your settings are saved.");
     s.save();
     s.save_failed("Disk full.");
-    assert_eq!((s.saving, message(&s)), (false, ("Not saved: Disk full.", Tone::Error)));
+    assert_eq!((s.saving, message(&s)), (false, ("Your settings weren\u{2019}t saved. Disk full.", Tone::Error)));
     s.fields.insert(Field::Curve, "x".into());
     assert!(s.save().is_empty());
     assert!(s.discard(&defaults()).is_empty());
-    assert_eq!((s.fields[&Field::Curve].as_str(), message(&s)), ("0", ("Changes discarded.", Tone::Saved)));
+    assert_eq!((s.fields[&Field::Curve].as_str(), message(&s)), ("0", ("Your changes are discarded.", Tone::Saved)));
 }
 
 #[test]
@@ -182,18 +182,18 @@ fn try_in_game_sends_one_draft_at_a_time() {
     assert!(s.type_number(Field::Curve, "10").is_empty());
     assert!(s.type_number(Field::Curve, "20").is_empty());
     assert!(s.queued);
-    assert_eq!(message(&s).0, "Unsaved changes \u{b7} running in game now.");
+    assert_eq!(message(&s).0, "Your unsaved changes are running in the game now.");
     assert!(matches!(s.previewed().as_slice(), [Request::Preview(config)] if config.axes.roll.curve == 0.2));
     assert!(s.previewed().is_empty());
-    assert_eq!(message(&s), ("Unsaved changes \u{b7} running in game now.", Tone::Dirty));
+    assert_eq!(message(&s), ("Your unsaved changes are running in the game now.", Tone::Dirty));
     // The daemon ends it (emulation stopped), or it fails.
     s.preview_gone();
-    assert_eq!((s.previewing, message(&s).0), (false, "Unsaved changes \u{b7} the preview ended with emulation."));
+    assert_eq!((s.previewing, message(&s).0), (false, "Unsaved changes. The preview ended when emulation stopped."));
     s.preview_gone();
     s.previewed();
     s.set_preview(true);
     s.preview_failed("Not emulating.");
-    assert_eq!((s.previewing, s.sending, message(&s)), (false, false, ("Preview stopped: Not emulating.", Tone::Error)));
+    assert_eq!((s.previewing, s.sending, message(&s)), (false, false, ("The preview stopped. Not emulating.", Tone::Error)));
     s.set_preview(true);
     s.sending = true;
     s.preview_gone();
@@ -207,12 +207,12 @@ fn try_in_game_sends_one_draft_at_a_time() {
     assert_eq!(s.set_preview(false), [Request::EndPreview]);
     assert!(s.set_preview(false).is_empty());
     s.preview_end_failed("Gone.");
-    assert_eq!(message(&s), ("Preview not ended: Gone.", Tone::Error));
+    assert_eq!(message(&s), ("The preview didn\u{2019}t stop. Gone.", Tone::Error));
     assert!(s.leave().is_empty());
     s.set_preview(true);
     s.previewed();
     assert_eq!(s.leave(), [Request::EndPreview]);
-    assert_eq!(message(&s).0, "Unsaved changes \u{b7} preview ended when you left the settings.");
+    assert_eq!(message(&s).0, "Unsaved changes. The preview ended when you left the settings.");
     s.set_preview(true);
     s.previewed();
     assert_eq!(s.discard(&defaults()), [Request::EndPreview]);
@@ -235,28 +235,28 @@ fn controls_are_picked_by_pressing_them() {
     // A hat direction does not count; the first button does.
     assert!(s.press(&keys(&["hat-up"]), &keys(&["hat-up"]), false, 0.0).is_empty());
     s.press(&keys(&["s5", "s6"]), &keys(&["s5", "s6"]), false, 10.0);
-    assert_eq!((s.single(Kind::Precision).map(String::as_str), s.capture.clone(), message(&s).0), (Some("s5"), None, "Unsaved: hold Sidestick button 5 for precision aiming."));
+    assert_eq!((s.single(Kind::Precision).map(String::as_str), s.capture.clone(), message(&s).0), (Some("s5"), None, "Hold Sidestick button 5 for precision aiming. Save settings to keep this change."));
     s.start_capture(Kind::Shift);
     // A poll with nothing newly pressed keeps waiting.
     assert!(s.press(&keys(&["s5"]), &[], false, 15.0).is_empty());
     assert_eq!(s.capture.as_ref().map(|capture| capture.kind), Some(Kind::Shift));
     s.press(&keys(&["q2"]), &keys(&["q2"]), false, 20.0);
-    assert_eq!((s.single(Kind::Shift).map(String::as_str), message(&s).0), (Some("q2"), "Unsaved: hold Quadrant button 2 for the shift layer."));
+    assert_eq!((s.single(Kind::Shift).map(String::as_str), message(&s).0), (Some("q2"), "Hold Quadrant button 2 for the shift layer. Save settings to keep this change."));
     s.clear_single(Kind::Shift);
-    assert_eq!((s.single(Kind::Shift), message(&s).0), (None, "Unsaved: shift layer off."));
+    assert_eq!((s.single(Kind::Shift), message(&s).0), (None, "The shift layer is off. Save settings to keep this change."));
     s.clear_single(Kind::Precision);
-    assert_eq!(message(&s).0, "Unsaved: precision aiming off.");
+    assert_eq!(message(&s).0, "Precision aiming is off. Save settings to keep this change.");
     // A combo: up to four different controls, then Done.
     assert!(s.record_combo(Kind::Pause).is_empty());
     s.press(&keys(&["s1", "s1", "s2"]), &keys(&["s1", "s1", "s2"]), false, 30.0);
     s.press(&keys(&["s3", "s4", "s5"]), &keys(&["s3", "s4", "s5"]), false, 40.0);
     assert_eq!(s.capture, Some(Capture { kind: Kind::Pause, keys: keys(&["s1", "s2", "s3", "s4"]) }));
     s.record_combo(Kind::Pause);
-    assert_eq!((s.draft.as_ref().unwrap().combos.pause.clone(), message(&s).0), (keys(&["s1", "s2", "s3", "s4"]), "Unsaved: new pause combo."));
+    assert_eq!((s.draft.as_ref().unwrap().combos.pause.clone(), message(&s).0), (keys(&["s1", "s2", "s3", "s4"]), "The pause combo is set. Save settings to keep this change."));
     // Done with nothing pressed turns it off; another kind's Record starts a new capture.
     s.start_capture(Kind::Next);
     s.record_combo(Kind::Next);
-    assert_eq!(message(&s).0, "Unsaved: next-profile combo off.");
+    assert_eq!(message(&s).0, "The next-profile combo is off. Save settings to keep this change.");
     s.start_capture(Kind::Pause);
     s.record_combo(Kind::Next);
     assert_eq!(s.capture.as_ref().map(|capture| capture.kind), Some(Kind::Next));
@@ -266,7 +266,7 @@ fn controls_are_picked_by_pressing_them() {
     assert_eq!(Kind::Next.combo(s.draft.as_ref().unwrap()), &keys(&["q9"]));
     s.clear_combo(Kind::Pause);
     s.clear_combo(Kind::Next);
-    assert_eq!((Kind::Pause.combo(s.draft.as_ref().unwrap()).len(), message(&s).0), (0, "Unsaved: next-profile combo off."));
+    assert_eq!((Kind::Pause.combo(s.draft.as_ref().unwrap()).len(), message(&s).0), (0, "The next-profile combo is off. Save settings to keep this change."));
     assert_eq!(Settings::default().single(Kind::Shift), None);
 }
 

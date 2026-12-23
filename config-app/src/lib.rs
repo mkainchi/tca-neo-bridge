@@ -30,7 +30,7 @@ pub const POLL: Duration = Duration::from_millis(100);
 /// The approved design's desktop size, and the smallest window it lays out without scrolling.
 pub const SIZE: [f32; 2] = [1600.0, 900.0];
 pub const MIN_SIZE: [f32; 2] = [1100.0, 700.0];
-pub const NOT_FROM_TRAY: &str = "Open the configuration from the TCA-NEO bridge tray icon (Configure\u{2026}).";
+pub const NOT_FROM_TRAY: &str = "Right-click the TCA-NEO bridge icon in the notification area, then choose Configure\u{2026} to open this window.";
 
 pub struct App {
     pub state: State,
@@ -74,7 +74,7 @@ impl App {
                 let name = path.file_name().map_or(String::new(), |name| name.to_string_lossy().into_owned());
                 match std::fs::read_to_string(&path) {
                     Ok(text) => self.pending.extend(state.import(&text, &name)),
-                    Err(_) => state.menu.note = Some((format!("Not imported: {name} could not be read."), true)),
+                    Err(_) => state.menu.note = Some((format!("The bridge couldn\u{2019}t read {name}, so nothing was imported."), true)),
                 }
             }
             Want::Export => {
@@ -89,7 +89,7 @@ impl App {
                 let path = self.temp.join("tca-neo-bridge-cheat-sheet.html");
                 match std::fs::write(&path, page) {
                     Ok(()) => files::open(&self.files, &path),
-                    Err(_) => state.menu.note = Some(("Not printed: the cheat sheet could not be written.".into(), true)),
+                    Err(_) => state.menu.note = Some(("The bridge couldn\u{2019}t save the cheat sheet to your temporary folder. Check that your disk isn\u{2019}t full, then try again.".into(), true)),
                 }
             }
         }

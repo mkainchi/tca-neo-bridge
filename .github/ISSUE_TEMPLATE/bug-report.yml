@@ -25,7 +25,7 @@ body:
     id: log
     attributes:
       label: Bridge log
-      description: Attach `neo-daemon.log` from `%LOCALAPPDATA%\tca-neo-bridge`. It doesn't contain device paths or serial numbers.
+      description: Attach `neo-daemon.log` from `%LOCALAPPDATA%\tca-neo-bridge`. It doesn’t contain device paths or serial numbers.
   - type: input
     id: blocked-file
     attributes:

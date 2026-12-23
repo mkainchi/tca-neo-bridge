@@ -126,9 +126,9 @@ fn profiles_are_saved_switched_and_deleted_by_name() {
         ("PUT", "/api/profiles/..%2Fevil", 400, "Profile names"),
         ("POST", "/api/profiles/Missing/activate", 400, "no profile named Missing"),
         ("DELETE", "/api/profiles/Missing", 400, "no profile named Missing"),
-        ("PUT", "/api/profiles/%ZZ", 400, "Unreadable profile name"),
-        ("GET", "/api/profiles/Cruise", 404, "Unknown request"),
-        ("POST", "/api/profiles/Cruise/rename", 404, "Unknown request"),
+        ("PUT", "/api/profiles/%ZZ", 400, "couldn’t read that profile name"),
+        ("GET", "/api/profiles/Cruise", 404, "doesn’t recognise this request"),
+        ("POST", "/api/profiles/Cruise/rename", 404, "doesn’t recognise this request"),
     ] {
         let response = call(method, path);
         assert_eq!(response.status, status, "{method} {path}");

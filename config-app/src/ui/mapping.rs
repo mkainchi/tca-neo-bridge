@@ -262,7 +262,7 @@ fn neo_panel(ui: &mut Ui, saved: &Config, map: &mut Map, requests: &mut Vec<Requ
     for &(key, x, y, size) in diagrams::NEO.spots {
         let circle = diagrams::NEO.place(plate, (x, y, size));
         let target = diagrams::neo_target(key);
-        let label = target.map_or("NEO 16: on the hardware, not in the NEO report".to_string(), neo_name);
+        let label = target.map_or("NEO 16: on the hardware, but can\u{2019}t be mapped".to_string(), neo_name);
         let state = target.map_or(Spot::Plain, |neo| neo_state(saved, map, neo));
         if hotspot(ui, ui.scope_id().with(("neo-spot", key)), circle, key.starts_with("pov-"), &label, state, target.is_some()) {
             map.pick(target.expect("enabled hotspots are targets"));
@@ -330,7 +330,7 @@ fn source_chip(ui: &mut Ui, key: &str, map: &mut Map, saved: &Config, feeds: &[S
         Spot::Held => ChipState::Held,
         _ => ChipState::Off,
     };
-    let label = if disabled { "Set the hat to Mapped controls to map it".to_string() } else { mapping::label(key) };
+    let label = if disabled { "Set Hat drives to Mapped to map the hat".to_string() } else { mapping::label(key) };
     if chip(ui, &text, &label, state).clicked() {
         map.select(saved, key);
     }
@@ -395,7 +395,7 @@ fn selected(ui: &mut Ui, saved: &Config, map: &mut Map, requests: &mut Vec<Reque
         if map.layer == Layer::Shift {
             let shift = saved.shift.as_deref().map(mapping::label).unwrap_or_default();
             boxed(ui, theme::over(theme::PANEL, theme::WARN, 0.08), tint(theme::WARN, 0.5), |ui| {
-                ui.label(RichText::new(format!("Shift layer: these mappings apply while {shift} is held. Controls without one keep their normal mapping.")).size(12.0).color(theme::WARN_INK));
+                ui.label(RichText::new(format!("These shift-layer mappings apply while {shift} is held. Controls without one keep their normal mapping.")).size(12.0).color(theme::WARN_INK));
             });
         }
         let (kind, name) = match (&map.selected, map.reverse) {
@@ -472,7 +472,7 @@ fn slots(ui: &mut Ui, saved: &Config, map: &mut Map, key: &str) {
             }
         }
     });
-    let note = if map.layer == Layer::Shift { "The shift layer changes the press only; long press and double tap are the same in both layers." } else { map.slot.help() };
+    let note = if map.layer == Layer::Shift { "The shift layer changes the press only. Long press and double tap are the same in both layers." } else { map.slot.help() };
     ui.label(help(note));
 }
 
@@ -569,13 +569,13 @@ fn behaviour(ui: &mut Ui, map: &mut Map, proposal: &mapping::Mapping) {
 /// Long press and double tap: when a tap, a hold and a double tap are sent.
 fn gestures(ui: &mut Ui, saved: &Config) {
     ui.label(cap("What the game receives"));
-    timeline(ui, "A tap sends the press after the double-tap window; a hold sends the long press; two quick taps send the double tap", |ui| {
+    timeline(ui, "A tap sends the press after the double-tap window. A hold sends the long press. Two quick taps send the double tap.", |ui| {
         lane(ui, "Tap", 84.0, &[(0.08, 0.06, INPUT), (0.32, 0.06, theme::ACCENT)]);
         lane(ui, "Hold", 84.0, &[(0.08, 0.60, INPUT), (0.28, 0.40, ADDED)]);
         lane(ui, "Double tap", 84.0, &[(0.08, 0.05, INPUT), (0.18, 0.05, INPUT), (0.18, 0.06, ADDED)]);
     });
     ui.label(help(&format!(
-        "With a long press or double tap set, a tap is sent once the control is released and the double-tap window ({} ms) has passed, as a short press.",
+        "When a long press or double tap is set, a tap is sent as one short press after you release the control and the double-tap window ({} ms) has passed.",
         saved.timing.double_ms
     )));
 }
@@ -598,7 +598,7 @@ fn buttons(ui: &mut Ui, saved: &Config, map: &mut Map) {
             ui.set_width(ui.available_width());
             row(ui, RowKind::Head, ("NEO", "ACTION", theme::DIM, "FED BY"), false, false);
             for n in 1..=15u8 {
-                let (action, ink) = neo_action(n).map_or(("No AC8 action", theme::DIM), |action| (action, theme::INK));
+                let (action, ink) = neo_action(n).map_or(("No game action", theme::DIM), |action| (action, theme::INK));
                 let active = map.reverse == Some(Neo::Button(n));
                 let new = map.proposal.as_ref().is_some_and(|proposal| proposal.buttons.contains(&n));
                 if row(ui, RowKind::Button(n), (&n.to_string(), action, ink, &fed(saved, Neo::Button(n))), active, new) {
@@ -615,7 +615,7 @@ fn buttons(ui: &mut Ui, saved: &Config, map: &mut Map) {
             let active = matches!(map.reverse, Some(Neo::Pov(_)));
             let new = map.proposal.as_ref().is_some_and(|proposal| proposal.pov.is_some());
             row(ui, RowKind::Static, ("POV", "Hat, 4 directions \u{b7} pick an arrow on the diagram", theme::DIM, &pov), active, new);
-            row(ui, RowKind::Inert, ("16", "On the hardware, not in the NEO report", theme::DIM, "\u{2014}"), false, false);
+            row(ui, RowKind::Inert, ("16", "On the hardware, but can\u{2019}t be mapped", theme::DIM, "\u{2014}"), false, false);
         });
         ui.add_space(12.0);
         ui.label(cap("NEO axes"));
@@ -688,7 +688,7 @@ fn log(ui: &mut Ui, map: &mut Map, requests: &mut Vec<Request>) {
             let rect = ui.available_rect_before_wrap();
             let response = egui::Frame::new().inner_margin(egui::Margin::same(10)).show(ui, |ui| {
                 ui.set_width(rect.width() - 20.0);
-                ui.label(help("No corrections yet. Each recorded mapping is logged here and in label-map.json."));
+                ui.label(help("Each mapping you record will appear here and in label-map.json."));
             });
             dashed(ui.painter(), response.response.rect, 3.0, theme::LINE_2);
             return;

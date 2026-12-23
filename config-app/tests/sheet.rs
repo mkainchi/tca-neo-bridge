@@ -32,7 +32,7 @@ fn the_default_profile_lists_its_buttons_axes_and_no_helpers() {
     config.axes.roll.curve = 0.0;
     config.axes.yaw.curve = 0.0;
     let sheet = body(&config, None, "1 Jan 1970");
-    for part in ["<p>Profile: Unsaved profile</p>", "Printed 1 Jan 1970", "<td>Roll / pitch</td>", "<td class=\"k\">Twist</td><td>Yaw</td>", "<td class=\"k\">Left lever</td><td>Throttle</td>", "<td>Camera</td>", "<p>None set.</p>"] {
+    for part in ["<p>Profile: Unnamed profile</p>", "Printed 1 Jan 1970", "<td>Roll / pitch</td>", "<td class=\"k\">Twist</td><td>Yaw</td>", "<td class=\"k\">Left lever</td><td>Throttle</td>", "<td>Camera</td>", "<p>You haven\u{2019}t set any helpers.</p>"] {
         assert!(sheet.contains(part), "no {part} in {sheet}");
     }
     assert!(!sheet.contains("Shift (hold"));
